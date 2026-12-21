@@ -23,15 +23,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error("La dirección de la API no está configurada.");
   }
 
+  const headers = new Headers(init?.headers);
+  headers.set("Accept", "application/json");
+  if (init?.body) headers.set("Content-Type", "application/json");
+
   let response: Response;
   try {
     response = await fetch(`${apiBaseUrl}${path}`, {
       ...init,
-      headers: {
-        Accept: "application/json",
-        ...(init?.body ? { "Content-Type": "application/json" } : {}),
-        ...init?.headers
-      }
+      headers
     });
   } catch {
     throw new Error("No pudimos conectar con el servicio. Intenta de nuevo más tarde.");
