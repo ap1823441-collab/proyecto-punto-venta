@@ -35,9 +35,9 @@ El formulario guarda el mensaje. La bandeja registra el seguimiento; no envía c
 4. Instala y compila:
 
 ```sh
-npm install
+npm ci
 npm run build
-npm run dev
+npm run dev -- --mode staging
 ```
 
 La clave publishable se puede incluir en el frontend. Nunca agregues `service_role`, contraseña de PostgreSQL ni cadenas privadas en variables `VITE_*`.
@@ -45,6 +45,10 @@ La clave publishable se puede incluir en el frontend. Nunca agregues `service_ro
 ## API y base de datos
 
 La API está en [palomina-API](https://github.com/ap1823441-collab/palomina-API). Las migraciones numeradas definen feedback, membresías, productos, caja, ventas e inbox. Se deben revisar y aplicar primero en una base temporal/de staging. Las funciones de checkout son transaccionales y validan precio, impuesto, existencia, rol y turno.
+
+## Staging controlado en Windows 11
+
+Crea `.env.staging` desde `.env.staging.example` y apunta la API, Supabase y el origen del navegador al proyecto de staging. Con el API disponible, ejecuta `npm run check:staging`; el preflight verifica `VITE_API_BASE_URL`, /health, CORS/Authorization y la consulta de un negocio de prueba. Guía completa: [STAGING_WINDOWS.md del repositorio API](https://github.com/ap1823441-collab/palomina-API/blob/codex/customer-feedback-api/docs/STAGING_WINDOWS.md).
 
 ## Revisiones y verificaciones
 
