@@ -169,6 +169,14 @@ export function StaffPage() {
 
   useEffect(() => {
     if (!session || !organizationId) {
+      setPendingCheckout(null);
+      return;
+    }
+    setPendingCheckout(loadPendingCheckout(session.user.id, organizationId));
+  }, [session?.user.id, organizationId]);
+
+  useEffect(() => {
+    if (!session || !organizationId) {
       setProducts([]);
       return;
     }
@@ -364,7 +372,7 @@ export function StaffPage() {
   }
 
   function addToCart(product: Product) {
-    if (!canSell || pendingCheckoutKey) return;
+    if (!canSell || pendingCheckout) return;
     const currentQuantity = cart.find((line) => line.product.id === product.id)?.quantity ?? 0;
     const available = Number(product.stockQuantity);
     if (product.trackInventory && currentQuantity >= available) {
@@ -382,7 +390,7 @@ export function StaffPage() {
   }
 
   function changeQuantity(product: Product, quantity: number) {
-    if (pendingCheckoutKey) return;
+    if (pendingCheckout) return;
     setError("");
     setCart((current) => {
       if (quantity <= 0) return current.filter((line) => line.product.id !== product.id);
@@ -650,7 +658,7 @@ export function StaffPage() {
                     <td>{product.sku}</td>
                     <td className="price-cell">{money(product.priceCents)}</td>
                     <td>{product.trackInventory ? product.stockQuantity : "—"}</td>
-                    <td className="action-cell"><button className="add-product-button" disabled={Boolean(pendingCheckoutKey) || (product.trackInventory && Number(product.stockQuantity) <= (cart.find((line) => line.product.id === product.id)?.quantity ?? 0))} onClick={() => addToCart(product)}>Agregar</button></td>
+                    <td className="action-cell"><button className="add-product-button" disabled={Boolean(pendingCheckout) || (product.trackInventory && Number(product.stockQuantity) <= (cart.find((line) => line.product.id === product.id)?.quantity ?? 0))} onClick={() => addToCart(product)}>Agregar</button></td>
                   </tr>)}</tbody>
                 </table></div>
               )}
@@ -662,28 +670,28 @@ export function StaffPage() {
                 <div className="cart-lines">{cart.map((line) => <div className="cart-line" key={line.product.id}>
                   <div><strong>{line.product.name}</strong><small>{money(line.product.priceCents)} c/u</small></div>
                   <div className="cart-line-actions">
-                    <button type="button" aria-label={`Restar ${line.product.name}`} disabled={Boolean(pendingCheckoutKey)} onClick={() => changeQuantity(line.product, line.quantity - 1)}>−</button>
+                    <button type="button" aria-label={`Restar ${line.product.name}`} disabled={Boolean(pendingCheckout)} onClick={() => changeQuantity(line.product, line.quantity - 1)}>−</button>
                     <span>{line.quantity}</span>
-                    <button type="button" aria-label={`Agregar ${line.product.name}`} disabled={Boolean(pendingCheckoutKey) || (line.product.trackInventory && line.quantity >= Number(line.product.stockQuantity))} onClick={() => changeQuantity(line.product, line.quantity + 1)}>+</button>
+                    <button type="button" aria-label={`Agregar ${line.product.name}`} disabled={Boolean(pendingCheckout) || (line.product.trackInventory && line.quantity >= Number(line.product.stockQuantity))} onClick={() => changeQuantity(line.product, line.quantity + 1)}>+</button>
                   </div>
                   <strong>{money(lineTotals(line.product, line.quantity).total)}</strong>
                 </div>)}</div>
               )}
               <div className="cart-totals"><div><span>Subtotal</span><strong>{money(totals.subtotal)}</strong></div><div><span>Impuestos</span><strong>{money(totals.tax)}</strong></div><div className="cart-total"><span>Total</span><strong>{money(totals.total)}</strong></div></div>
               <label className="payment-label">Forma de pago
-                <select value={paymentMethod} disabled={Boolean(pendingCheckoutKey)} onChange={(event) => setPaymentMethod(event.target.value as "cash" | "card" | "transfer")}>
+                <select value={paymentMethod} disabled={Boolean(pendingCheckout)} onChange={(event) => setPaymentMethod(event.target.value as "cash" | "card" | "transfer")}>
                   <option value="cash">Efectivo</option>
                   <option value="card">Tarjeta · cobro externo</option>
                   <option value="transfer">Transferencia · confirmada</option>
                 </select>
               </label>
               {paymentMethod === "cash" && <label className="payment-label">Efectivo recibido (MXN)
-                <input type="number" min="0" step="0.01" inputMode="decimal" required value={tendered} disabled={Boolean(pendingCheckoutKey)} onChange={(event) => setTendered(event.target.value)} placeholder={money(totals.total)} />
+                <input type="number" min="0" step="0.01" inputMode="decimal" required value={tendered} disabled={Boolean(pendingCheckout)} onChange={(event) => setTendered(event.target.value)} placeholder={money(totals.total)} />
               </label>}
               {paymentMethod === "cash" && <div className="change-row"><span>Cambio</span><strong>{money(changeCents)}</strong></div>}
-              {pendingCheckoutKey && <p className="checkout-retry-note">La respuesta anterior quedó pendiente. Reintenta para consultar la misma venta sin duplicar el cobro.</p>}
+              {pendingCheckout && <p className="checkout-retry-note">La respuesta anterior quedó pendiente. Reintenta para consultar la misma venta sin duplicar el cobro.</p>}
               <button className="button button-primary checkout-button" disabled={saving || cart.length === 0 || shiftLoading || (paymentMethod === "cash" && (cashTenderedCents === null || cashTenderedCents < totals.total))}>
-                {saving ? "Registrando…" : pendingCheckoutKey ? "Reintentar registro de venta" : "Cobrar y registrar venta"}
+                {saving ? "Registrando…" : pendingCheckout ? "Reintentar registro de venta" : "Cobrar y registrar venta"}
               </button>
               {paymentMethod !== "cash" && <p className="payment-note">El sistema registrará el método de pago. Confirma el cobro con tu terminal o banco; no se procesan pagos electrónicos desde PALOMINA POS.</p>}
             </form>
@@ -731,7 +739,7 @@ export function StaffPage() {
                       <td>{product.sku}</td>
                       <td className="price-cell">{money(product.priceCents)}</td>
                       <td>{product.trackInventory ? product.stockQuantity : "Sin control"}</td>
-                      <td className="action-cell"><button className="text-button" disabled={Boolean(pendingCheckoutKey)} onClick={() => editProduct(product)}>Editar</button><button className="text-button" disabled={Boolean(pendingCheckoutKey)} onClick={() => void deactivate(product)}>Desactivar</button></td>
+                      <td className="action-cell"><button className="text-button" disabled={Boolean(pendingCheckout)} onClick={() => editProduct(product)}>Editar</button><button className="text-button" disabled={Boolean(pendingCheckout)} onClick={() => void deactivate(product)}>Desactivar</button></td>
                     </tr>)}</tbody>
                   </table></div>
                 )}
