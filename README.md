@@ -1,36 +1,58 @@
 # PALOMINA POS
 
-Sistema de punto de venta para Papelería Palomina, con arquitectura preparada para dar servicio a otros giros y negocios.
+Punto de venta web para Papelería Palomina y otros negocios. La interfaz está en React, TypeScript y Vite; la API Express consulta PostgreSQL y usa Supabase Auth para identidad. El código de esta etapa está en ramas de revisión, no desplegado.
 
-## Estado
+## Funcionalidad incluida en la propuesta
 
-Este repositorio estaba vacío. La versión 0.4 se reconstruirá aquí por etapas; los archivos de una entrega anterior mencionada en ChatGPT no están disponibles en este repositorio.
+- Acceso del personal con correo y contraseña de Supabase.
+- Separación por negocio y roles owner, admin, manager, cashier y viewer.
+- Alta, búsqueda y desactivación de productos con SKU, código de barras, precio, impuesto y existencia.
+- Turno de caja con fondo inicial, ventas del turno, conteo final y diferencia.
+- Carrito, cobro en efectivo, cambio, registro manual de tarjeta/transferencia e idempotencia para evitar duplicados.
+- Venta, partidas, cálculo de impuesto e inventario en una función transaccional de PostgreSQL.
+- Ruta pública `/feedback/:slug` para opiniones y quejas, con consentimiento para seguimiento por correo.
+- Bandeja privada para propietario, administración y gerencia, con estado y notas de respuesta.
 
-La API existente está en [palomina-API](https://github.com/ap1823441-collab/palomina-API). Su estado actual es una comprobación de infraestructura: todavía no implementa autenticación, negocios, productos, inventario ni ventas.
+## Límites antes de uso comercial
 
-## Objetivo de 0.4
+La rama requiere un proyecto Supabase y una base de staging configurados por un administrador. No se incluyeron credenciales ni se aplicaron migraciones a producción. Todavía falta:
 
-Conectar una interfaz con operaciones reales de la API y PostgreSQL:
+- Integración de terminal/procesador para cobrar tarjeta o validar transferencias.
+- Facturación CFDI, folios fiscales y reglas contables.
+- Operación offline. Aún no hay service worker, caché persistente ni cola durable; no se registran ventas sin conexión. Una solicitud de cobro incierta sí conserva su carga idempotente en `sessionStorage` para repetirla tras recargar la misma pestaña. Falta definir IndexedDB, revocación de sesión y conflictos de stock/caja.
+- Integración verificada con lector de código e impresora fiscal/térmica.
+- Edición completa de productos desde la interfaz y herramientas de compras, devoluciones y reportes.
+- Envío de correo desde la bandeja de opiniones, rate limit compartido entre instancias y política de privacidad/retención.
+- Prueba en staging con cuentas de personal reales y equipo físico.
 
-- autenticación de empleados
-- catálogo y existencias por negocio
-- lector de códigos de barras
-- carrito y descuentos
-- cobros y folios de venta en el servidor
-- comprobante imprimible
-- controles para impedir ventas duplicadas
+El formulario guarda el mensaje. La bandeja registra el seguimiento; no envía correos. Las ventas de tarjeta y transferencia se anotan manualmente; el sistema no procesa esos pagos.
 
-La base de datos de producción no se modifica desde esta etapa. No se deben subir secretos, cadenas PostgreSQL ni claves de Supabase a este repositorio.
+## Configuración
 
-## Entornos y principios
+1. Usa Node.js 24 o superior.
+2. Copia `.env.example` a `.env`.
+3. Configura `VITE_API_BASE_URL`, `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`.
+4. Instala y compila:
 
-- País y moneda iniciales: México, MXN
-- Uso: online y offline, con sincronización explícita
-- Plataformas previstas: web, Windows y Android
-- Primer piloto: Papelería Palomina
-- Los datos de demostración nunca se presentan como ventas reales
-- No habilitar cobros reales hasta completar pruebas de integración, aislamiento entre negocios y recuperación
+```sh
+npm ci
+npm run build
+npm run dev -- --mode staging
+```
 
-## Siguiente etapa
+La clave publishable se puede incluir en el frontend. Nunca agregues `service_role`, contraseña de PostgreSQL ni cadenas privadas en variables `VITE_*`.
 
-Documentar el contrato entre la interfaz, la API y PostgreSQL antes de implementar el primer flujo completo de venta.
+## API y base de datos
+
+La API está en [palomina-API](https://github.com/ap1823441-collab/palomina-API). Las migraciones numeradas definen feedback, membresías, productos, caja, ventas e inbox. Se deben revisar y aplicar primero en una base temporal/de staging. Las funciones de checkout son transaccionales y validan precio, impuesto, existencia, rol y turno.
+
+## Staging controlado en Windows 11
+
+Crea `.env.staging` desde `.env.staging.example` y apunta la API, Supabase y el origen del navegador al proyecto de staging. Con el API disponible, ejecuta `npm run check:staging`; el preflight verifica `VITE_API_BASE_URL`, /health, CORS/Authorization y la consulta de un negocio de prueba. Guía completa: [STAGING_WINDOWS.md del repositorio API](https://github.com/ap1823441-collab/palomina-API/blob/codex/customer-feedback-api/docs/STAGING_WINDOWS.md). Resultados y bloqueos: [STAGING_PREPARATION_REPORT.md](https://github.com/ap1823441-collab/palomina-API/blob/codex/customer-feedback-api/docs/STAGING_PREPARATION_REPORT.md).
+
+## Revisiones y verificaciones
+
+- Interfaz: [propuesta de UI](https://github.com/ap1823441-collab/proyecto-punto-venta/pull/1)
+- API y migraciones: [propuesta de API](https://github.com/ap1823441-collab/palomina-API/pull/1)
+
+GitHub Actions ejecuta compilación de la interfaz, pruebas HTTP/unitarias y pruebas de PostgreSQL efímero. El éxito de CI no sustituye una validación con el proyecto Supabase, despliegue de staging y hardware reales.
