@@ -15,10 +15,44 @@ export type FeedbackInput = {
   website: string;
 };
 
+export type StaffOrganization = {
+  id: string;
+  name: string;
+  slug: string;
+  role: "owner" | "admin" | "manager" | "cashier" | "viewer";
+};
+
+export type Product = {
+  id: string;
+  organizationId: string;
+  sku: string;
+  barcode: string | null;
+  name: string;
+  priceCents: number | string;
+  taxBps: number;
+  priceIncludesTax: boolean;
+  trackInventory: boolean;
+  stockQuantity: number | string;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ProductInput = {
+  sku: string;
+  barcode: string | null;
+  name: string;
+  priceCents: number;
+  taxBps: number;
+  priceIncludesTax: boolean;
+  trackInventory: boolean;
+  stockQuantity: number;
+};
+
 const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
 const apiBaseUrl = (configuredBaseUrl || (import.meta.env.DEV ? "http://localhost:3000" : "")).replace(/\/+$/, "");
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, accessToken?: string): Promise<T> {
   if (!apiBaseUrl) {
     throw new Error("La dirección de la API no está configurada.");
   }
@@ -26,12 +60,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   headers.set("Accept", "application/json");
   if (init?.body) headers.set("Content-Type", "application/json");
+  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
 
   let response: Response;
   try {
     response = await fetch(`${apiBaseUrl}${path}`, {
       ...init,
-      headers
+      headers,
+      cache: "no-store"
     });
   } catch {
     throw new Error("No pudimos conectar con el servicio. Intenta de nuevo más tarde.");
@@ -54,4 +90,31 @@ export function submitFeedback(slug: string, input: FeedbackInput): Promise<{ st
     method: "POST",
     body: JSON.stringify(input)
   });
+}
+
+export function getStaffOrganizations(accessToken: string): Promise<{ organizations: StaffOrganization[] }> {
+  return request("/api/v1/staff/organizations", undefined, accessToken);
+}
+
+export function getProducts(accessToken: string, organizationId: string, search = ""): Promise<{ products: Product[] }> {
+  const query = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : "";
+  return request(
+    `/api/v1/staff/organizations/${encodeURIComponent(organizationId)}/products${query}`,
+    undefined,
+    accessToken
+  );
+}
+
+export function createProduct(accessToken: string, organizationId: string, product: ProductInput): Promise<{ product: Product }> {
+  return request(`/api/v1/staff/organizations/${encodeURIComponent(organizationId)}/products`, {
+    method: "POST",
+    body: JSON.stringify(product)
+  }, accessToken);
+}
+
+export function updateProduct(accessToken: string, organizationId: string, productId: string, changes: Partial<ProductInput> & { active?: boolean }): Promise<{ product: Product }> {
+  return request(`/api/v1/staff/organizations/${encodeURIComponent(organizationId)}/products/${encodeURIComponent(productId)}`, {
+    method: "PATCH",
+    body: JSON.stringify(changes)
+  }, accessToken);
 }
