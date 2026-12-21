@@ -440,7 +440,6 @@ export function StaffPage() {
       setCashShift(null);
       setMessage(`Turno cerrado. Diferencia de caja: ${money(closing.difference_cash)}.`);
       setCart([]);
-      setPendingCheckoutKey(null);
       setSales((await getSales(session.access_token, organizationId)).sales);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "No pudimos cerrar caja.");
