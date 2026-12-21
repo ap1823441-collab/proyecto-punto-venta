@@ -17,7 +17,7 @@ const apiUrl = new URL(env.VITE_API_BASE_URL.trim());
 const supabaseUrl = new URL(env.VITE_SUPABASE_URL.trim());
 const uiOriginUrl = new URL(env.STAGING_UI_ORIGIN.trim());
 const projectRef = env.STAGING_PROJECT_REF.trim();
-if (!/^[a-z0-9]{20}$/.test(projectRef) ||
+if (!/^[a-z]{20}$/.test(projectRef) ||
     projectRef === env.PRODUCTION_PROJECT_REF.trim() ||
     supabaseUrl.protocol !== "https:" ||
     supabaseUrl.hostname !== `${projectRef}.supabase.co`) {
