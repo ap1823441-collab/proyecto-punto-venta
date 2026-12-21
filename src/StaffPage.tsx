@@ -641,7 +641,7 @@ export function StaffPage() {
           </section>
         )}
 
-        {selectedOrganization && canSell && cashShift && (
+        {selectedOrganization && canSell && (cashShift || pendingCheckout?.organizationId === organizationId) && (
           <section className="checkout-layout">
             <div className="catalog-card">
               <div className="catalog-toolbar">
@@ -665,35 +665,50 @@ export function StaffPage() {
             </div>
 
             <form className="cart-card" onSubmit={finishSale}>
-              <div className="cart-heading"><div><p className="eyebrow">VENTA ACTUAL</p><h2>Cuenta</h2></div><span>{cart.length} artículo(s)</span></div>
-              {cart.length === 0 ? <div className="cart-empty">Agrega productos para preparar el cobro.</div> : (
-                <div className="cart-lines">{cart.map((line) => <div className="cart-line" key={line.product.id}>
-                  <div><strong>{line.product.name}</strong><small>{money(line.product.priceCents)} c/u</small></div>
-                  <div className="cart-line-actions">
-                    <button type="button" aria-label={`Restar ${line.product.name}`} disabled={Boolean(pendingCheckout)} onClick={() => changeQuantity(line.product, line.quantity - 1)}>−</button>
-                    <span>{line.quantity}</span>
-                    <button type="button" aria-label={`Agregar ${line.product.name}`} disabled={Boolean(pendingCheckout) || (line.product.trackInventory && line.quantity >= Number(line.product.stockQuantity))} onClick={() => changeQuantity(line.product, line.quantity + 1)}>+</button>
+              <div className="cart-heading"><div><p className="eyebrow">VENTA ACTUAL</p><h2>Cuenta</h2></div><span>{pendingCheckout ? pendingCheckout.input.items.length : cart.length} artículo(s)</span></div>
+              {pendingCheckout ? (
+                <>
+                  <div className="cart-empty">
+                    <strong>Hay una solicitud de venta pendiente de confirmar.</strong>
+                    <span>Forma de pago: {pendingCheckout.input.paymentMethod}. Importe recibido: {money(pendingCheckout.input.tenderedCents)}.</span>
                   </div>
-                  <strong>{money(lineTotals(line.product, line.quantity).total)}</strong>
-                </div>)}</div>
+                  <p className="checkout-retry-note">La solicitud y su referencia se guardaron en esta pestaña. Reintenta el mismo registro para obtener el resultado confirmado, incluso después de recargar la página.</p>
+                  <button type="button" className="button button-primary checkout-button" disabled={saving}
+                    onClick={() => void submitCheckout(pendingCheckout)}>
+                    {saving ? "Consultando venta…" : "Reintentar registro de venta"}
+                  </button>
+                </>
+              ) : (
+                <>
+                  {cart.length === 0 ? <div className="cart-empty">Agrega productos para preparar el cobro.</div> : (
+                    <div className="cart-lines">{cart.map((line) => <div className="cart-line" key={line.product.id}>
+                      <div><strong>{line.product.name}</strong><small>{money(line.product.priceCents)} c/u</small></div>
+                      <div className="cart-line-actions">
+                        <button type="button" aria-label={`Restar ${line.product.name}`} onClick={() => changeQuantity(line.product, line.quantity - 1)}>−</button>
+                        <span>{line.quantity}</span>
+                        <button type="button" aria-label={`Agregar ${line.product.name}`} disabled={line.product.trackInventory && line.quantity >= Number(line.product.stockQuantity)} onClick={() => changeQuantity(line.product, line.quantity + 1)}>+</button>
+                      </div>
+                      <strong>{money(lineTotals(line.product, line.quantity).total)}</strong>
+                    </div>)}</div>
+                  )}
+                  <div className="cart-totals"><div><span>Subtotal</span><strong>{money(totals.subtotal)}</strong></div><div><span>Impuestos</span><strong>{money(totals.tax)}</strong></div><div className="cart-total"><span>Total</span><strong>{money(totals.total)}</strong></div></div>
+                  <label className="payment-label">Forma de pago
+                    <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value as "cash" | "card" | "transfer")}>
+                      <option value="cash">Efectivo</option>
+                      <option value="card">Tarjeta · cobro externo</option>
+                      <option value="transfer">Transferencia · confirmada</option>
+                    </select>
+                  </label>
+                  {paymentMethod === "cash" && <label className="payment-label">Efectivo recibido (MXN)
+                    <input type="number" min="0" step="0.01" inputMode="decimal" required value={tendered} onChange={(event) => setTendered(event.target.value)} placeholder={money(totals.total)} />
+                  </label>}
+                  {paymentMethod === "cash" && <div className="change-row"><span>Cambio</span><strong>{money(changeCents)}</strong></div>}
+                  <button className="button button-primary checkout-button" disabled={saving || cart.length === 0 || shiftLoading || (paymentMethod === "cash" && (cashTenderedCents === null || cashTenderedCents < totals.total))}>
+                    {saving ? "Registrando…" : "Cobrar y registrar venta"}
+                  </button>
+                  {paymentMethod !== "cash" && <p className="payment-note">El sistema registrará el método de pago. Confirma el cobro con tu terminal o banco; no se procesan pagos electrónicos desde PALOMINA POS.</p>}
+                </>
               )}
-              <div className="cart-totals"><div><span>Subtotal</span><strong>{money(totals.subtotal)}</strong></div><div><span>Impuestos</span><strong>{money(totals.tax)}</strong></div><div className="cart-total"><span>Total</span><strong>{money(totals.total)}</strong></div></div>
-              <label className="payment-label">Forma de pago
-                <select value={paymentMethod} disabled={Boolean(pendingCheckout)} onChange={(event) => setPaymentMethod(event.target.value as "cash" | "card" | "transfer")}>
-                  <option value="cash">Efectivo</option>
-                  <option value="card">Tarjeta · cobro externo</option>
-                  <option value="transfer">Transferencia · confirmada</option>
-                </select>
-              </label>
-              {paymentMethod === "cash" && <label className="payment-label">Efectivo recibido (MXN)
-                <input type="number" min="0" step="0.01" inputMode="decimal" required value={tendered} disabled={Boolean(pendingCheckout)} onChange={(event) => setTendered(event.target.value)} placeholder={money(totals.total)} />
-              </label>}
-              {paymentMethod === "cash" && <div className="change-row"><span>Cambio</span><strong>{money(changeCents)}</strong></div>}
-              {pendingCheckout && <p className="checkout-retry-note">La respuesta anterior quedó pendiente. Reintenta para consultar la misma venta sin duplicar el cobro.</p>}
-              <button className="button button-primary checkout-button" disabled={saving || cart.length === 0 || shiftLoading || (paymentMethod === "cash" && (cashTenderedCents === null || cashTenderedCents < totals.total))}>
-                {saving ? "Registrando…" : pendingCheckout ? "Reintentar registro de venta" : "Cobrar y registrar venta"}
-              </button>
-              {paymentMethod !== "cash" && <p className="payment-note">El sistema registrará el método de pago. Confirma el cobro con tu terminal o banco; no se procesan pagos electrónicos desde PALOMINA POS.</p>}
             </form>
           </section>
         )}
