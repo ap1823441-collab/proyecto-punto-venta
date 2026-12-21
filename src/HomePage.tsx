@@ -7,21 +7,22 @@ export function HomePage() {
             <span className="brand-mark">P</span>
             <span>PALOMINA <small>POS</small></span>
           </a>
-          <span className="build-status"><span className="status-dot" /> Construcción activa</span>
+          <a className="home-login-link" href="/app">Acceso del equipo <span aria-hidden="true">↗</span></a>
         </header>
 
         <section className="home-hero">
           <p className="eyebrow">PUNTO DE VENTA PARA COMERCIOS</p>
           <h1>Una operación más clara, desde la caja hasta la atención al cliente.</h1>
-          <p className="home-copy">PALOMINA POS se está preparando para Papelería Palomina y otros negocios. Las ventas aparecerán aquí cuando el acceso, la base de datos y el cobro estén conectados y comprobados.</p>
+          <p className="home-copy">PALOMINA POS se prepara para Papelería Palomina y otros negocios. El equipo ya puede iniciar sesión y administrar su catálogo cuando la API y Supabase estén configurados. Las ventas se habilitarán después de cerrar el flujo de caja y validar inventario.</p>
+          <a className="home-primary-link" href="/app">Entrar al área del equipo <span aria-hidden="true">→</span></a>
           <div className="home-cards">
-            <article><span className="home-card-icon">01</span><h2>Venta e inventario</h2><p>El flujo de caja y existencias se conectará con la API y PostgreSQL.</p><span className="module-state">En implementación</span></article>
-            <article><span className="home-card-icon">02</span><h2>Opiniones y quejas</h2><p>Los clientes podrán compartir comentarios o solicitar seguimiento.</p><span className="module-state module-active">Interfaz lista · API pendiente</span></article>
-            <article><span className="home-card-icon">03</span><h2>Reportes y administración</h2><p>Ventas, turnos, permisos y reportes se habilitarán después del flujo de caja.</p><span className="module-state">Planificado</span></article>
+            <article><span className="home-card-icon">01</span><h2>Equipo y catálogo</h2><p>Acceso Supabase por negocio, roles de personal y productos.</p><span className="module-state module-active">Primer módulo conectado</span></article>
+            <article><span className="home-card-icon">02</span><h2>Opiniones y quejas</h2><p>El cliente puede calificar su experiencia y enviar un mensaje.</p><span className="module-state module-active">Formulario conectado a API</span></article>
+            <article><span className="home-card-icon">03</span><h2>Venta, caja y reportes</h2><p>El siguiente tramo añadirá cobro, arqueo y movimientos de inventario.</p><span className="module-state">En implementación</span></article>
           </div>
-          <p className="home-note"><strong>Estado del servicio:</strong> esta página no registra ventas ni muestra datos de demostración como si fueran reales.</p>
+          <p className="home-note"><strong>Estado del servicio:</strong> la autenticación, el catálogo y los comentarios requieren variables y registros válidos de Supabase/API. Esta página no inventa ventas ni datos de demostración.</p>
         </section>
-        <footer className="home-footer"><span>PALOMINA POS</span><span>México · MXN</span></footer>
+        <footer className="home-footer"><span>PALOMINA POS</span><span>México · MXN</span><a href="/feedback/papeleria-palomin">Opiniones y quejas</a></footer>
       </div>
     </main>
   );
