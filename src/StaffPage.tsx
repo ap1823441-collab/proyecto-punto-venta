@@ -1,7 +1,27 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import { createProduct, getProducts, getStaffOrganizations, updateProduct, type Product, type ProductInput, type StaffOrganization } from "./api";
+import {
+  ApiError,
+  checkoutSale,
+  closeCashShift,
+  createProduct,
+  getCashShift,
+  getProducts,
+  getSales,
+  getStaffOrganizations,
+  openCashShift,
+  updateProduct,
+  type CashShift,
+  type Product,
+  type ProductInput,
+  type SaleReceipt,
+  type SaleSummary,
+  type StaffOrganization
+} from "./api";
 import { getSupabaseClient } from "./supabase";
+
+type CartLine = { product: Product; quantity: number };
+type Totals = { subtotal: number; tax: number; total: number };
 
 function money(cents: number | string) {
   const value = Number(cents) / 100;
@@ -13,6 +33,35 @@ function toCents(value: string) {
   return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed * 100) : null;
 }
 
+function lineTotals(product: Product, quantity: number): Totals {
+  const gross = Number(product.priceCents) * quantity;
+  const rate = Number(product.taxBps || 0);
+  if (product.priceIncludesTax) {
+    const tax = rate > 0 ? Math.round(gross * rate / (10000 + rate)) : 0;
+    return { subtotal: gross - tax, tax, total: gross };
+  }
+  const tax = Math.round(gross * rate / 10000);
+  return { subtotal: gross, tax, total: gross + tax };
+}
+
+function sumTotals(lines: CartLine[]): Totals {
+  return lines.reduce<Totals>((sum, line) => {
+    const current = lineTotals(line.product, line.quantity);
+    return {
+      subtotal: sum.subtotal + current.subtotal,
+      tax: sum.tax + current.tax,
+      total: sum.total + current.total
+    };
+  }, { subtotal: 0, tax: 0, total: 0 });
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("es-MX", {
+    dateStyle: "short",
+    timeStyle: "short"
+  }).format(new Date(value));
+}
+
 export function StaffPage() {
   const [supabase, setSupabase] = useState<SupabaseClient | null>(null);
   const [session, setSession] = useState<Session | null>(null);
@@ -22,13 +71,23 @@ export function StaffPage() {
   const [organizations, setOrganizations] = useState<StaffOrganization[]>([]);
   const [organizationId, setOrganizationId] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
+  const [sales, setSales] = useState<SaleSummary[]>([]);
+  const [cashShift, setCashShift] = useState<CashShift | null>(null);
+  const [shiftLoading, setShiftLoading] = useState(false);
   const [search, setSearch] = useState("");
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "transfer">("cash");
+  const [tendered, setTendered] = useState("");
+  const [pendingCheckoutKey, setPendingCheckoutKey] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<SaleReceipt | null>(null);
   const [showProductForm, setShowProductForm] = useState(false);
   const [sku, setSku] = useState("");
   const [barcode, setBarcode] = useState("");
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [stock, setStock] = useState("0");
+  const [openingCash, setOpeningCash] = useState("");
+  const [countedCash, setCountedCash] = useState("");
   const [trackInventory, setTrackInventory] = useState(true);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -58,6 +117,9 @@ export function StaffPage() {
       setOrganizations([]);
       setOrganizationId("");
       setProducts([]);
+      setSales([]);
+      setCashShift(null);
+      setCart([]);
       return;
     }
     let active = true;
@@ -79,6 +141,12 @@ export function StaffPage() {
   }, [session?.access_token]);
 
   useEffect(() => {
+    setCart([]);
+    setReceipt(null);
+    setPendingCheckoutKey(null);
+  }, [organizationId]);
+
+  useEffect(() => {
     if (!session || !organizationId) {
       setProducts([]);
       return;
@@ -92,6 +160,32 @@ export function StaffPage() {
     return () => { active = false; };
   }, [session?.access_token, organizationId, search]);
 
+  useEffect(() => {
+    if (!session || !organizationId) {
+      setCashShift(null);
+      setSales([]);
+      return;
+    }
+    let active = true;
+    setShiftLoading(true);
+    Promise.all([
+      getCashShift(session.access_token, organizationId),
+      getSales(session.access_token, organizationId).catch(() => ({ sales: [] }))
+    ])
+      .then(([shiftResult, saleResult]) => {
+        if (!active) return;
+        setCashShift(shiftResult.shift);
+        setSales(saleResult.sales);
+      })
+      .catch((reason: unknown) => {
+        if (active) setError(reason instanceof Error ? reason.message : "No pudimos cargar caja.");
+      })
+      .finally(() => {
+        if (active) setShiftLoading(false);
+      });
+    return () => { active = false; };
+  }, [session?.access_token, organizationId]);
+
   const selectedOrganization = useMemo(
     () => organizations.find((item) => item.id === organizationId) ?? null,
     [organizations, organizationId]
@@ -99,6 +193,14 @@ export function StaffPage() {
   const canEditProducts = selectedOrganization
     ? ["owner", "admin", "manager"].includes(selectedOrganization.role)
     : false;
+  const canSell = selectedOrganization
+    ? ["owner", "admin", "manager", "cashier"].includes(selectedOrganization.role)
+    : false;
+  const totals = useMemo(() => sumTotals(cart), [cart]);
+  const cashTenderedCents = toCents(tendered);
+  const changeCents = paymentMethod === "cash" && cashTenderedCents !== null
+    ? Math.max(0, cashTenderedCents - totals.total)
+    : 0;
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -110,8 +212,8 @@ export function StaffPage() {
       const { error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (authError) throw authError;
       setPassword("");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "No se pudo iniciar sesión.");
+    } catch {
+      setError("No pudimos iniciar sesión. Revisa el correo y la contraseña.");
     } finally {
       setSaving(false);
     }
@@ -170,9 +272,128 @@ export function StaffPage() {
     try {
       await updateProduct(session.access_token, organizationId, product.id, { active: false });
       setProducts((current) => current.filter((item) => item.id !== product.id));
+      setCart((current) => current.filter((line) => line.product.id !== product.id));
       setMessage("Producto desactivado. Se conservan sus datos históricos.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "No pudimos desactivar el producto.");
+    }
+  }
+
+  function addToCart(product: Product) {
+    if (!canSell || pendingCheckoutKey) return;
+    const currentQuantity = cart.find((line) => line.product.id === product.id)?.quantity ?? 0;
+    const available = Number(product.stockQuantity);
+    if (product.trackInventory && currentQuantity >= available) {
+      setError("No puedes agregar más unidades que la existencia disponible.");
+      return;
+    }
+    setError("");
+    setReceipt(null);
+    setCart((current) => {
+      const existing = current.find((line) => line.product.id === product.id);
+      return existing
+        ? current.map((line) => line.product.id === product.id ? { ...line, quantity: line.quantity + 1 } : line)
+        : [...current, { product, quantity: 1 }];
+    });
+  }
+
+  function changeQuantity(product: Product, quantity: number) {
+    if (pendingCheckoutKey) return;
+    setError("");
+    setCart((current) => {
+      if (quantity <= 0) return current.filter((line) => line.product.id !== product.id);
+      if (product.trackInventory && quantity > Number(product.stockQuantity)) {
+        setError("La cantidad supera la existencia disponible.");
+        return current;
+      }
+      return current.map((line) => line.product.id === product.id ? { ...line, quantity } : line);
+    });
+  }
+
+  async function startShift(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!session || !organizationId) return;
+    const amount = toCents(openingCash);
+    if (amount === null || !Number.isSafeInteger(amount)) {
+      setError("Ingresa un fondo inicial válido.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      const { shift } = await openCashShift(session.access_token, organizationId, amount);
+      setCashShift(shift);
+      setCountedCash(openingCash);
+      setOpeningCash("");
+      setMessage("Turno de caja abierto.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No pudimos abrir caja.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function finishShift(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!session || !organizationId || !cashShift) return;
+    const amount = toCents(countedCash);
+    if (amount === null || !Number.isSafeInteger(amount)) {
+      setError("Ingresa el efectivo contado.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      const { closing } = await closeCashShift(session.access_token, organizationId, cashShift.id, amount);
+      setCashShift(null);
+      setMessage(`Turno cerrado. Diferencia de caja: ${money(closing.difference_cash)}.`);
+      setCart([]);
+      setPendingCheckoutKey(null);
+      setSales((await getSales(session.access_token, organizationId)).sales);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No pudimos cerrar caja.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function finishSale(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!session || !organizationId || !cashShift || cart.length === 0) return;
+    if (paymentMethod === "cash" && (cashTenderedCents === null || cashTenderedCents < totals.total)) {
+      setError("El efectivo recibido no cubre el total.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    setMessage("");
+    try {
+      const idempotencyKey = pendingCheckoutKey ?? crypto.randomUUID();
+      setPendingCheckoutKey(idempotencyKey);
+      const result = await checkoutSale(session.access_token, organizationId, {
+        items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
+        paymentMethod,
+        tenderedCents: paymentMethod === "cash" ? cashTenderedCents! : totals.total,
+        idempotencyKey
+      });
+      setReceipt(result.sale);
+      setCart([]);
+      setPendingCheckoutKey(null);
+      setTendered("");
+      setMessage("Venta registrada correctamente.");
+      const [productResult, saleResult] = await Promise.all([
+        getProducts(session.access_token, organizationId, search),
+        getSales(session.access_token, organizationId)
+      ]);
+      setProducts(productResult.products);
+      setSales(saleResult.sales);
+    } catch (reason) {
+      if (reason instanceof ApiError && reason.code !== "INTERNAL_ERROR") {
+        setPendingCheckoutKey(null);
+      }
+      setError(reason instanceof Error ? reason.message : "No pudimos registrar la venta.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -220,8 +441,7 @@ export function StaffPage() {
         </header>
 
         <section className="staff-title-row">
-          <div><p className="eyebrow">OPERACIÓN DEL NEGOCIO</p><h1>Catálogo de productos</h1><p className="staff-copy">Administra los productos y existencias de tu negocio.</p></div>
-          {canEditProducts && <button className="button button-primary" onClick={() => setShowProductForm((value) => !value)}>{showProductForm ? "Cerrar formulario" : "Agregar producto"} <span>+</span></button>}
+          <div><p className="eyebrow">OPERACIÓN DEL NEGOCIO</p><h1>Punto de venta</h1><p className="staff-copy">Cobro, caja e inventario conectados con los datos del negocio.</p></div>
         </section>
 
         {organizations.length > 1 && (
@@ -239,50 +459,149 @@ export function StaffPage() {
           </section>
         )}
 
-        {showProductForm && canEditProducts && (
-          <form className="product-form" onSubmit={saveProduct}>
-            <div className="product-form-heading"><div><h2>Nuevo producto</h2><p>El precio se captura en pesos mexicanos.</p></div></div>
-            <div className="product-fields">
-              <label>SKU<input required maxLength={80} value={sku} onChange={(event) => setSku(event.target.value)} placeholder="EJ-001" /></label>
-              <label>Nombre<input required maxLength={160} value={name} onChange={(event) => setName(event.target.value)} placeholder="Nombre del producto" /></label>
-              <label>Código de barras<input maxLength={80} value={barcode} onChange={(event) => setBarcode(event.target.value)} placeholder="Opcional" /></label>
-              <label>Precio (MXN)<input required type="number" min="0" step="0.01" inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} placeholder="0.00" /></label>
-              <label>Existencia inicial<input type="number" min="0" step="1" value={stock} onChange={(event) => setStock(event.target.value)} disabled={!trackInventory} /></label>
-              <label className="product-check"><input type="checkbox" checked={trackInventory} onChange={(event) => setTrackInventory(event.target.checked)} /> Controlar existencia</label>
-            </div>
-            <div className="product-form-actions">
-              <span>El impuesto se puede configurar al habilitar ventas e impuestos.</span>
-              <button className="button button-primary" disabled={saving}>{saving ? "Guardando…" : "Guardar producto"}</button>
-            </div>
-          </form>
-        )}
-
-        {error && <div className="form-error staff-message" role="alert">{error}</div>}
-        {message && <div className="staff-success" role="status">{message}</div>}
-
-        {selectedOrganization && (
-          <section className="catalog-card">
-            <div className="catalog-toolbar">
-              <div><h2>{selectedOrganization.name}</h2><p>{selectedOrganization.role} · {products.length} producto(s) visible(s)</p></div>
-              <label className="catalog-search"><span>Buscar</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nombre, SKU o barras" /></label>
-            </div>
-            {loading ? <div className="staff-loading" role="status">Cargando catálogo…</div> : products.length === 0 ? (
-              <div className="catalog-empty"><strong>No hay productos activos</strong><span>Agrega el primero para preparar el catálogo del negocio.</span></div>
+        {selectedOrganization && canSell && (
+          <section className="cash-shift-card">
+            <div className="cash-shift-heading"><div><p className="eyebrow">CAJA</p><h2>{cashShift ? "Turno abierto" : "Abre tu turno para cobrar"}</h2></div><span className={cashShift ? "shift-state is-open" : "shift-state"}>{cashShift ? "En operación" : "Cerrada"}</span></div>
+            {shiftLoading ? <div className="staff-loading" role="status">Consultando caja…</div> : cashShift ? (
+              <div className="shift-open-layout">
+                <div><span className="shift-label">Fondo inicial</span><strong>{money(cashShift.openingCashCents)}</strong><small>Abierto {cashShift.openedAt ? formatDate(cashShift.openedAt) : "ahora"}</small></div>
+                <form className="shift-close-form" onSubmit={finishShift}>
+                  <label>Conteo final de efectivo (MXN)<input type="number" min="0" step="0.01" inputMode="decimal" required value={countedCash} onChange={(event) => setCountedCash(event.target.value)} /></label>
+                  <button className="button button-secondary" disabled={saving}>Cerrar turno</button>
+                </form>
+              </div>
             ) : (
-              <div className="product-table-wrap"><table className="product-table">
-                <thead><tr><th>Producto</th><th>SKU</th><th>Precio</th><th>Existencia</th>{canEditProducts && <th><span className="sr-only">Acciones</span></th>}</tr></thead>
-                <tbody>{products.map((product) => <tr key={product.id}>
-                  <td><strong>{product.name}</strong>{product.barcode && <small>{product.barcode}</small>}</td>
-                  <td>{product.sku}</td>
-                  <td className="price-cell">{money(product.priceCents)}</td>
-                  <td>{product.trackInventory ? product.stockQuantity : "Sin control"}</td>
-                  {canEditProducts && <td className="action-cell"><button className="text-button" onClick={() => void deactivate(product)}>Desactivar</button></td>}
-                </tr>)}</tbody>
-              </table></div>
+              <form className="shift-open-form" onSubmit={startShift}>
+                <label>Fondo inicial en efectivo (MXN)<input type="number" min="0" step="0.01" inputMode="decimal" required value={openingCash} onChange={(event) => setOpeningCash(event.target.value)} placeholder="0.00" /></label>
+                <button className="button button-primary" disabled={saving}>{saving ? "Abriendo…" : "Abrir turno de caja"}</button>
+              </form>
             )}
           </section>
         )}
-        <footer className="feedback-footer"><span>PALOMINA POS</span><span>{selectedOrganization?.name ?? "Acceso privado"}</span></footer>
+
+        {selectedOrganization && canSell && cashShift && (
+          <section className="checkout-layout">
+            <div className="catalog-card">
+              <div className="catalog-toolbar">
+                <div><h2>Productos para cobrar</h2><p>{products.length} producto(s) activo(s)</p></div>
+                <label className="catalog-search"><span>Buscar por nombre, SKU o código</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar producto" /></label>
+              </div>
+              {loading ? <div className="staff-loading" role="status">Cargando catálogo…</div> : products.length === 0 ? (
+                <div className="catalog-empty"><strong>No hay productos activos</strong><span>Agrega productos en el catálogo de administración.</span></div>
+              ) : (
+                <div className="product-table-wrap"><table className="product-table">
+                  <thead><tr><th>Producto</th><th>SKU</th><th>Precio</th><th>Existencia</th><th><span className="sr-only">Agregar</span></th></tr></thead>
+                  <tbody>{products.map((product) => <tr key={product.id}>
+                    <td><strong>{product.name}</strong>{product.barcode && <small>{product.barcode}</small>}</td>
+                    <td>{product.sku}</td>
+                    <td className="price-cell">{money(product.priceCents)}</td>
+                    <td>{product.trackInventory ? product.stockQuantity : "—"}</td>
+                    <td className="action-cell"><button className="add-product-button" disabled={Boolean(pendingCheckoutKey) || (product.trackInventory && Number(product.stockQuantity) <= (cart.find((line) => line.product.id === product.id)?.quantity ?? 0))} onClick={() => addToCart(product)}>Agregar</button></td>
+                  </tr>)}</tbody>
+                </table></div>
+              )}
+            </div>
+
+            <form className="cart-card" onSubmit={finishSale}>
+              <div className="cart-heading"><div><p className="eyebrow">VENTA ACTUAL</p><h2>Cuenta</h2></div><span>{cart.length} artículo(s)</span></div>
+              {cart.length === 0 ? <div className="cart-empty">Agrega productos para preparar el cobro.</div> : (
+                <div className="cart-lines">{cart.map((line) => <div className="cart-line" key={line.product.id}>
+                  <div><strong>{line.product.name}</strong><small>{money(line.product.priceCents)} c/u</small></div>
+                  <div className="cart-line-actions">
+                    <button type="button" aria-label={`Restar ${line.product.name}`} disabled={Boolean(pendingCheckoutKey)} onClick={() => changeQuantity(line.product, line.quantity - 1)}>−</button>
+                    <span>{line.quantity}</span>
+                    <button type="button" aria-label={`Agregar ${line.product.name}`} disabled={Boolean(pendingCheckoutKey) || (line.product.trackInventory && line.quantity >= Number(line.product.stockQuantity))} onClick={() => changeQuantity(line.product, line.quantity + 1)}>+</button>
+                  </div>
+                  <strong>{money(lineTotals(line.product, line.quantity).total)}</strong>
+                </div>)}</div>
+              )}
+              <div className="cart-totals"><div><span>Subtotal</span><strong>{money(totals.subtotal)}</strong></div><div><span>Impuestos</span><strong>{money(totals.tax)}</strong></div><div className="cart-total"><span>Total</span><strong>{money(totals.total)}</strong></div></div>
+              <label className="payment-label">Forma de pago
+                <select value={paymentMethod} disabled={Boolean(pendingCheckoutKey)} onChange={(event) => setPaymentMethod(event.target.value as "cash" | "card" | "transfer")}>
+                  <option value="cash">Efectivo</option>
+                  <option value="card">Tarjeta · cobro externo</option>
+                  <option value="transfer">Transferencia · confirmada</option>
+                </select>
+              </label>
+              {paymentMethod === "cash" && <label className="payment-label">Efectivo recibido (MXN)
+                <input type="number" min="0" step="0.01" inputMode="decimal" required value={tendered} disabled={Boolean(pendingCheckoutKey)} onChange={(event) => setTendered(event.target.value)} placeholder={money(totals.total)} />
+              </label>}
+              {paymentMethod === "cash" && <div className="change-row"><span>Cambio</span><strong>{money(changeCents)}</strong></div>}
+              {pendingCheckoutKey && <p className="checkout-retry-note">La respuesta anterior quedó pendiente. Reintenta para consultar la misma venta sin duplicar el cobro.</p>}
+              <button className="button button-primary checkout-button" disabled={saving || cart.length === 0 || shiftLoading || (paymentMethod === "cash" && (cashTenderedCents === null || cashTenderedCents < totals.total))}>
+                {saving ? "Registrando…" : pendingCheckoutKey ? "Reintentar registro de venta" : "Cobrar y registrar venta"}
+              </button>
+              {paymentMethod !== "cash" && <p className="payment-note">El sistema registrará el método de pago. Confirma el cobro con tu terminal o banco; no se procesan pagos electrónicos desde PALOMINA POS.</p>}
+            </form>
+          </section>
+        )}
+
+        {canEditProducts && (
+          <section className="catalog-management">
+            <div className="catalog-management-heading">
+              <div><p className="eyebrow">ADMINISTRACIÓN</p><h2>Catálogo de productos</h2></div>
+              <button className="button button-primary" onClick={() => setShowProductForm((value) => !value)}>{showProductForm ? "Cerrar formulario" : "Agregar producto"} <span>+</span></button>
+            </div>
+            {showProductForm && (
+              <form className="product-form" onSubmit={saveProduct}>
+                <div className="product-form-heading"><div><h2>Nuevo producto</h2><p>El precio se captura en pesos mexicanos.</p></div></div>
+                <div className="product-fields">
+                  <label>SKU<input required maxLength={80} value={sku} onChange={(event) => setSku(event.target.value)} placeholder="EJ-001" /></label>
+                  <label>Nombre<input required maxLength={160} value={name} onChange={(event) => setName(event.target.value)} placeholder="Nombre del producto" /></label>
+                  <label>Código de barras<input maxLength={80} value={barcode} onChange={(event) => setBarcode(event.target.value)} placeholder="Opcional" /></label>
+                  <label>Precio (MXN)<input required type="number" min="0" step="0.01" inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} placeholder="0.00" /></label>
+                  <label>Existencia inicial<input type="number" min="0" step="1" value={stock} onChange={(event) => setStock(event.target.value)} disabled={!trackInventory} /></label>
+                  <label className="product-check"><input type="checkbox" checked={trackInventory} onChange={(event) => setTrackInventory(event.target.checked)} /> Controlar existencia</label>
+                </div>
+                <div className="product-form-actions">
+                  <span>Los impuestos están configurados al 0% para este negocio.</span>
+                  <button className="button button-primary" disabled={saving}>{saving ? "Guardando…" : "Guardar producto"}</button>
+                </div>
+              </form>
+            )}
+            {selectedOrganization && (
+              <div className="catalog-card">
+                <div className="catalog-toolbar">
+                  <div><h2>{selectedOrganization.name}</h2><p>{selectedOrganization.role} · {products.length} producto(s) visible(s)</p></div>
+                  <label className="catalog-search"><span>Buscar</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nombre, SKU o barras" /></label>
+                </div>
+                {loading ? <div className="staff-loading" role="status">Cargando catálogo…</div> : products.length === 0 ? (
+                  <div className="catalog-empty"><strong>No hay productos activos</strong><span>Agrega el primero para preparar el catálogo del negocio.</span></div>
+                ) : (
+                  <div className="product-table-wrap"><table className="product-table">
+                    <thead><tr><th>Producto</th><th>SKU</th><th>Precio</th><th>Existencia</th><th><span className="sr-only">Acciones</span></th></tr></thead>
+                    <tbody>{products.map((product) => <tr key={product.id}>
+                      <td><strong>{product.name}</strong>{product.barcode && <small>{product.barcode}</small>}</td>
+                      <td>{product.sku}</td>
+                      <td className="price-cell">{money(product.priceCents)}</td>
+                      <td>{product.trackInventory ? product.stockQuantity : "Sin control"}</td>
+                      <td className="action-cell"><button className="text-button" onClick={() => void deactivate(product)}>Desactivar</button></td>
+                    </tr>)}</tbody>
+                  </table></div>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+
+        {receipt && <section className="receipt-card" aria-live="polite">
+          <div><p className="eyebrow">VENTA REGISTRADA</p><h2>Pago confirmado</h2><p>Referencia {receipt.sale_id}</p></div>
+          <div className="receipt-amount"><span>Total</span><strong>{money(receipt.total_cents)}</strong></div>
+          {paymentMethod === "cash" && <div className="receipt-amount"><span>Cambio</span><strong>{money(receipt.change_cents)}</strong></div>}
+          <button className="button button-secondary no-print" onClick={() => window.print()}>Imprimir comprobante</button>
+        </section>}
+
+        {canSell && sales.length > 0 && <section className="sales-history">
+          <div className="catalog-management-heading"><div><p className="eyebrow">ACTIVIDAD</p><h2>Ventas recientes</h2></div><span>Últimas {sales.length}</span></div>
+          <div className="catalog-card product-table-wrap"><table className="product-table">
+            <thead><tr><th>Fecha</th><th>Forma de pago</th><th>Estado</th><th>Total</th></tr></thead>
+            <tbody>{sales.map((sale) => <tr key={sale.id}><td>{formatDate(sale.createdAt)}</td><td>{sale.paymentMethod === "cash" ? "Efectivo" : sale.paymentMethod === "card" ? "Tarjeta externa" : "Transferencia"}</td><td>Registrada</td><td className="price-cell">{money(sale.totalCents)}</td></tr>)}</tbody>
+          </table></div>
+        </section>}
+
+        {error && <div className="form-error staff-message" role="alert">{error}</div>}
+        {message && <div className="staff-success" role="status">{message}</div>}
+        <footer className="feedback-footer"><span>PALOMINA POS</span><span>{selectedOrganization?.name ?? "Acceso privado"}</span><a href={selectedOrganization ? `/feedback/${selectedOrganization.slug}` : "/"}>Opiniones y quejas</a></footer>
       </div>
     </main>
   );
