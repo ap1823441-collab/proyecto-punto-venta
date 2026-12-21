@@ -19,10 +19,10 @@ La rama requiere un proyecto Supabase y una base de staging configurados por un 
 
 - Integración de terminal/procesador para cobrar tarjeta o validar transferencias.
 - Facturación CFDI, folios fiscales y reglas contables.
-- Operación offline con sincronización y resolución de conflictos.
+- Operación offline. Aún no hay service worker, caché persistente ni cola durable de ventas; se requiere definir IndexedDB, reintentos idempotentes, revocación de sesión y conflictos de stock/caja.
 - Integración verificada con lector de código e impresora fiscal/térmica.
 - Edición completa de productos desde la interfaz y herramientas de compras, devoluciones y reportes.
-- Envío de correo desde la bandeja de opiniones, límites de solicitudes compartidos y política de privacidad/retención.
+- Envío de correo desde la bandeja de opiniones, rate limit compartido entre instancias y política de privacidad/retención.
 - Prueba en staging con cuentas de personal reales y equipo físico.
 
 El formulario guarda el mensaje. La bandeja registra el seguimiento; no envía correos. Las ventas de tarjeta y transferencia se anotan manualmente; el sistema no procesa esos pagos.
