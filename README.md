@@ -19,7 +19,7 @@ La rama requiere un proyecto Supabase y una base de staging configurados por un 
 
 - Integración de terminal/procesador para cobrar tarjeta o validar transferencias.
 - Facturación CFDI, folios fiscales y reglas contables.
-- Operación offline. Aún no hay service worker, caché persistente ni cola durable de ventas; se requiere definir IndexedDB, reintentos idempotentes, revocación de sesión y conflictos de stock/caja.
+- Operación offline. Aún no hay service worker, caché persistente ni cola durable; no se registran ventas sin conexión. Una solicitud de cobro incierta sí conserva su carga idempotente en `sessionStorage` para repetirla tras recargar la misma pestaña. Falta definir IndexedDB, revocación de sesión y conflictos de stock/caja.
 - Integración verificada con lector de código e impresora fiscal/térmica.
 - Edición completa de productos desde la interfaz y herramientas de compras, devoluciones y reportes.
 - Envío de correo desde la bandeja de opiniones, rate limit compartido entre instancias y política de privacidad/retención.
