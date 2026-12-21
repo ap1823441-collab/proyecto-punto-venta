@@ -118,3 +118,65 @@ export function updateProduct(accessToken: string, organizationId: string, produ
     body: JSON.stringify(changes)
   }, accessToken);
 }
+
+export type CashShift = {
+  id: string;
+  openedAt?: string;
+  openingCashCents: number | string;
+};
+
+export type CheckoutInput = {
+  items: Array<{ productId: string; quantity: number }>;
+  paymentMethod: "cash" | "card" | "transfer";
+  tenderedCents: number;
+  idempotencyKey: string;
+};
+
+export type SaleReceipt = {
+  sale_id: string;
+  subtotal_cents: number | string;
+  tax_cents: number | string;
+  total_cents: number | string;
+  change_cents: number | string;
+  replayed: boolean;
+};
+
+export type SaleSummary = {
+  id: string;
+  paymentMethod: "cash" | "card" | "transfer";
+  subtotalCents: number | string;
+  taxCents: number | string;
+  totalCents: number | string;
+  changeCents: number | string;
+  status: "completed" | "voided";
+  createdAt: string;
+};
+
+export function getCashShift(accessToken: string, organizationId: string): Promise<{ shift: CashShift | null }> {
+  return request(`/api/v1/staff/organizations/${encodeURIComponent(organizationId)}/cash-shift`, undefined, accessToken);
+}
+
+export function openCashShift(accessToken: string, organizationId: string, openingCashCents: number): Promise<{ shift: CashShift }> {
+  return request(`/api/v1/staff/organizations/${encodeURIComponent(organizationId)}/cash-shifts`, {
+    method: "POST",
+    body: JSON.stringify({ openingCashCents })
+  }, accessToken);
+}
+
+export function closeCashShift(accessToken: string, organizationId: string, shiftId: string, countedCashCents: number): Promise<{ closing: { shift_id: string; expected_cash: number | string; difference_cash: number | string; closed_at: string } }> {
+  return request(`/api/v1/staff/organizations/${encodeURIComponent(organizationId)}/cash-shifts/${encodeURIComponent(shiftId)}/close`, {
+    method: "POST",
+    body: JSON.stringify({ countedCashCents })
+  }, accessToken);
+}
+
+export function checkoutSale(accessToken: string, organizationId: string, input: CheckoutInput): Promise<{ sale: SaleReceipt }> {
+  return request(`/api/v1/staff/organizations/${encodeURIComponent(organizationId)}/sales`, {
+    method: "POST",
+    body: JSON.stringify(input)
+  }, accessToken);
+}
+
+export function getSales(accessToken: string, organizationId: string): Promise<{ sales: SaleSummary[] }> {
+  return request(`/api/v1/staff/organizations/${encodeURIComponent(organizationId)}/sales`, undefined, accessToken);
+}
