@@ -93,6 +93,8 @@ export function StaffPage() {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [stock, setStock] = useState("0");
+  const [taxRate, setTaxRate] = useState("0");
+  const [priceIncludesTax, setPriceIncludesTax] = useState(true);
   const [openingCash, setOpeningCash] = useState("");
   const [countedCash, setCountedCash] = useState("");
   const [trackInventory, setTrackInventory] = useState(true);
@@ -263,7 +265,10 @@ export function StaffPage() {
     if (!session || !organizationId) return;
     const cents = toCents(price);
     const stockQuantity = Number(stock);
-    if (cents === null || !Number.isSafeInteger(stockQuantity) || stockQuantity < 0) {
+    const taxPercent = Number(taxRate);
+    const taxBps = Math.round(taxPercent * 100);
+    if (cents === null || !Number.isSafeInteger(stockQuantity) || stockQuantity < 0 ||
+        !Number.isFinite(taxPercent) || taxPercent < 0 || taxPercent > 100 || taxBps > 10000) {
       setError("Revisa el precio y la existencia.");
       return;
     }
@@ -272,8 +277,8 @@ export function StaffPage() {
       barcode: barcode.trim() || null,
       name: name.trim(),
       priceCents: cents,
-      taxBps: 0,
-      priceIncludesTax: true,
+      taxBps,
+      priceIncludesTax,
       trackInventory,
       stockQuantity: trackInventory ? stockQuantity : 0
     };
@@ -287,6 +292,8 @@ export function StaffPage() {
       setName("");
       setPrice("");
       setStock("0");
+      setTaxRate("0");
+      setPriceIncludesTax(true);
       setShowProductForm(false);
       setMessage("Producto guardado.");
       const { products: rows } = await getProducts(session.access_token, organizationId, search);
@@ -602,17 +609,19 @@ export function StaffPage() {
             </div>
             {showProductForm && (
               <form className="product-form" onSubmit={saveProduct}>
-                <div className="product-form-heading"><div><h2>Nuevo producto</h2><p>El precio se captura en pesos mexicanos.</p></div></div>
+                <div className="product-form-heading"><div><h2>Nuevo producto</h2><p>El precio se captura en pesos mexicanos. Configura el impuesto que aplique a este producto.</p></div></div>
                 <div className="product-fields">
                   <label>SKU<input required maxLength={80} value={sku} onChange={(event) => setSku(event.target.value)} placeholder="EJ-001" /></label>
                   <label>Nombre<input required maxLength={160} value={name} onChange={(event) => setName(event.target.value)} placeholder="Nombre del producto" /></label>
                   <label>Código de barras<input maxLength={80} value={barcode} onChange={(event) => setBarcode(event.target.value)} placeholder="Opcional" /></label>
                   <label>Precio (MXN)<input required type="number" min="0" step="0.01" inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} placeholder="0.00" /></label>
+                  <label>Impuesto (%)<input type="number" min="0" max="100" step="0.01" inputMode="decimal" value={taxRate} onChange={(event) => setTaxRate(event.target.value)} /></label>
                   <label>Existencia inicial<input type="number" min="0" step="1" value={stock} onChange={(event) => setStock(event.target.value)} disabled={!trackInventory} /></label>
+                  <label className="product-check"><input type="checkbox" checked={priceIncludesTax} onChange={(event) => setPriceIncludesTax(event.target.checked)} /> El precio incluye impuesto</label>
                   <label className="product-check"><input type="checkbox" checked={trackInventory} onChange={(event) => setTrackInventory(event.target.checked)} /> Controlar existencia</label>
                 </div>
                 <div className="product-form-actions">
-                  <span>Los impuestos están configurados al 0% para este negocio.</span>
+                  <span>Revisa el impuesto por producto antes de iniciar ventas reales.</span>
                   <button className="button button-primary" disabled={saving}>{saving ? "Guardando…" : "Guardar producto"}</button>
                 </div>
               </form>
