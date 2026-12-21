@@ -52,6 +52,16 @@ export type ProductInput = {
 const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
 const apiBaseUrl = (configuredBaseUrl || (import.meta.env.DEV ? "http://localhost:3000" : "")).replace(/\/+$/, "");
 
+export class ApiError extends Error {
+  readonly code: string;
+
+  constructor(message: string, code: string) {
+    super(message);
+    this.name = "ApiError";
+    this.code = code;
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit, accessToken?: string): Promise<T> {
   if (!apiBaseUrl) {
     throw new Error("La dirección de la API no está configurada.");
@@ -76,7 +86,11 @@ async function request<T>(path: string, init?: RequestInit, accessToken?: string
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     const message = payload?.error?.message;
-    throw new Error(typeof message === "string" ? message : "No pudimos completar la solicitud.");
+    const code = payload?.error?.code;
+    throw new ApiError(
+      typeof message === "string" ? message : "No pudimos completar la solicitud.",
+      typeof code === "string" ? code : "REQUEST_FAILED"
+    );
   }
   return payload as T;
 }
