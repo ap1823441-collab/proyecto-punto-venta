@@ -6,6 +6,7 @@ const required = [
   "VITE_SUPABASE_URL",
   "VITE_SUPABASE_PUBLISHABLE_KEY",
   "STAGING_PROJECT_REF",
+  "PRODUCTION_PROJECT_REF",
   "STAGING_UI_ORIGIN",
   "STAGING_FEEDBACK_SLUG"
 ];
@@ -17,6 +18,7 @@ const supabaseUrl = new URL(env.VITE_SUPABASE_URL.trim());
 const uiOriginUrl = new URL(env.STAGING_UI_ORIGIN.trim());
 const projectRef = env.STAGING_PROJECT_REF.trim();
 if (!/^[a-z0-9]{20}$/.test(projectRef) ||
+    projectRef === env.PRODUCTION_PROJECT_REF.trim() ||
     supabaseUrl.protocol !== "https:" ||
     supabaseUrl.hostname !== `${projectRef}.supabase.co`) {
   throw new Error("VITE_SUPABASE_URL no corresponde al project ref de staging configurado.");
