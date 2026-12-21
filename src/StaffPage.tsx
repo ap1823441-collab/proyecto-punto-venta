@@ -88,6 +88,7 @@ export function StaffPage() {
   const [pendingCheckoutKey, setPendingCheckoutKey] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<SaleReceipt | null>(null);
   const [showProductForm, setShowProductForm] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [sku, setSku] = useState("");
   const [barcode, setBarcode] = useState("");
   const [name, setName] = useState("");
@@ -286,16 +287,21 @@ export function StaffPage() {
     setError("");
     setMessage("");
     try {
-      await createProduct(session.access_token, organizationId, product);
+      if (editingProduct) {
+        await updateProduct(session.access_token, organizationId, editingProduct.id, product);
+      } else {
+        await createProduct(session.access_token, organizationId, product);
+      }
       setSku("");
       setBarcode("");
       setName("");
       setPrice("");
       setStock("0");
+      setEditingProduct(null);
       setTaxRate("0");
       setPriceIncludesTax(true);
       setShowProductForm(false);
-      setMessage("Producto guardado.");
+      setMessage(editingProduct ? "Producto actualizado." : "Producto guardado.");
       const { products: rows } = await getProducts(session.access_token, organizationId, search);
       setProducts(rows);
     } catch (reason) {
@@ -303,6 +309,34 @@ export function StaffPage() {
     } finally {
       setSaving(false);
     }
+  }
+
+  function editProduct(product: Product) {
+    if (pendingCheckoutKey) return;
+    setEditingProduct(product);
+    setSku(product.sku);
+    setBarcode(product.barcode ?? "");
+    setName(product.name);
+    setPrice((Number(product.priceCents) / 100).toFixed(2));
+    setStock(String(product.stockQuantity));
+    setTaxRate((product.taxBps / 100).toString());
+    setPriceIncludesTax(product.priceIncludesTax);
+    setTrackInventory(product.trackInventory);
+    setShowProductForm(true);
+    setError("");
+  }
+
+  function cancelProductEdit() {
+    setEditingProduct(null);
+    setShowProductForm(false);
+    setSku("");
+    setBarcode("");
+    setName("");
+    setPrice("");
+    setStock("0");
+    setTaxRate("0");
+    setPriceIncludesTax(true);
+    setTrackInventory(true);
   }
 
   async function deactivate(product: Product) {
@@ -605,11 +639,11 @@ export function StaffPage() {
           <section className="catalog-management">
             <div className="catalog-management-heading">
               <div><p className="eyebrow">ADMINISTRACIÓN</p><h2>Catálogo de productos</h2></div>
-              <button className="button button-primary" onClick={() => setShowProductForm((value) => !value)}>{showProductForm ? "Cerrar formulario" : "Agregar producto"} <span>+</span></button>
+              <button className="button button-primary" onClick={() => { if (showProductForm) cancelProductEdit(); else setShowProductForm(true); }}>{showProductForm ? "Cerrar formulario" : "Agregar producto"} <span>+</span></button>
             </div>
             {showProductForm && (
               <form className="product-form" onSubmit={saveProduct}>
-                <div className="product-form-heading"><div><h2>Nuevo producto</h2><p>El precio se captura en pesos mexicanos. Configura el impuesto que aplique a este producto.</p></div></div>
+                <div className="product-form-heading"><div><h2>{editingProduct ? "Editar producto" : "Nuevo producto"}</h2><p>El precio se captura en pesos mexicanos. Configura el impuesto que aplique a este producto.</p></div></div>
                 <div className="product-fields">
                   <label>SKU<input required maxLength={80} value={sku} onChange={(event) => setSku(event.target.value)} placeholder="EJ-001" /></label>
                   <label>Nombre<input required maxLength={160} value={name} onChange={(event) => setName(event.target.value)} placeholder="Nombre del producto" /></label>
@@ -622,7 +656,7 @@ export function StaffPage() {
                 </div>
                 <div className="product-form-actions">
                   <span>Revisa el impuesto por producto antes de iniciar ventas reales.</span>
-                  <button className="button button-primary" disabled={saving}>{saving ? "Guardando…" : "Guardar producto"}</button>
+                  <button className="button button-primary" disabled={saving}>{saving ? "Guardando…" : editingProduct ? "Guardar cambios" : "Guardar producto"}</button>
                 </div>
               </form>
             )}
@@ -642,7 +676,7 @@ export function StaffPage() {
                       <td>{product.sku}</td>
                       <td className="price-cell">{money(product.priceCents)}</td>
                       <td>{product.trackInventory ? product.stockQuantity : "Sin control"}</td>
-                      <td className="action-cell"><button className="text-button" onClick={() => void deactivate(product)}>Desactivar</button></td>
+                      <td className="action-cell"><button className="text-button" disabled={Boolean(pendingCheckoutKey)} onClick={() => editProduct(product)}>Editar</button><button className="text-button" disabled={Boolean(pendingCheckoutKey)} onClick={() => void deactivate(product)}>Desactivar</button></td>
                     </tr>)}</tbody>
                   </table></div>
                 )}
