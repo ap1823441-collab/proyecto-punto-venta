@@ -11,6 +11,19 @@ function storageKey(userId: string, organizationId: string) {
   return `palomina.pending-checkout.v1.${userId}.${organizationId}`;
 }
 
+function activeStorageKey(userId: string) {
+  return `palomina.pending-checkout.active.v1.${userId}`;
+}
+
+export function getPendingCheckoutOrganization(userId: string, organizationIds: string[]): string | null {
+  try {
+    const organizationId = window.sessionStorage.getItem(activeStorageKey(userId));
+    return organizationId && organizationIds.includes(organizationId) ? organizationId : null;
+  } catch {
+    return null;
+  }
+}
+
 function isPendingCheckout(value: unknown, organizationId: string): value is PendingCheckout {
   if (!value || typeof value !== "object") return false;
   const pending = value as Partial<PendingCheckout>;
@@ -45,6 +58,7 @@ export function savePendingCheckout(userId: string, pending: PendingCheckout): b
       storageKey(userId, pending.organizationId),
       JSON.stringify(pending)
     );
+    window.sessionStorage.setItem(activeStorageKey(userId), pending.organizationId);
     return true;
   } catch {
     return false;
@@ -54,6 +68,9 @@ export function savePendingCheckout(userId: string, pending: PendingCheckout): b
 export function clearPendingCheckout(userId: string, organizationId: string) {
   try {
     window.sessionStorage.removeItem(storageKey(userId, organizationId));
+    if (window.sessionStorage.getItem(activeStorageKey(userId)) === organizationId) {
+      window.sessionStorage.removeItem(activeStorageKey(userId));
+    }
   } catch {
     // The request may already be committed; the in-memory state still clears.
   }
