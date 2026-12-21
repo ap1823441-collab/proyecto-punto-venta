@@ -14,6 +14,7 @@ import {
   updateFeedback,
   updateProduct,
   type CashShift,
+  type CheckoutInput,
   type CustomerFeedback,
   type FeedbackStatus,
   type Product,
@@ -23,6 +24,7 @@ import {
   type StaffOrganization
 } from "./api";
 import { getSupabaseClient } from "./supabase";
+import { clearPendingCheckout, getPendingCheckoutOrganization, loadPendingCheckout, savePendingCheckout, type PendingCheckout } from "./pendingCheckout";
 
 type CartLine = { product: Product; quantity: number };
 type Totals = { subtotal: number; tax: number; total: number };
@@ -85,7 +87,7 @@ export function StaffPage() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "transfer">("cash");
   const [tendered, setTendered] = useState("");
-  const [pendingCheckoutKey, setPendingCheckoutKey] = useState<string | null>(null);
+  const [pendingCheckout, setPendingCheckout] = useState<PendingCheckout | null>(null);
   const [receipt, setReceipt] = useState<SaleReceipt | null>(null);
   const [showProductForm, setShowProductForm] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -139,7 +141,9 @@ export function StaffPage() {
       .then(({ organizations: rows }) => {
         if (!active) return;
         setOrganizations(rows);
-        setOrganizationId((current) => rows.some((item) => item.id === current) ? current : rows[0]?.id ?? "");
+        const pendingOrganizationId = getPendingCheckoutOrganization(session.user.id, rows.map((item) => item.id));
+        setOrganizationId((current) => pendingOrganizationId ??
+          (rows.some((item) => item.id === current) ? current : rows[0]?.id ?? ""));
       })
       .catch((reason: unknown) => {
         if (active) setError(reason instanceof Error ? reason.message : "No pudimos cargar tus negocios.");
@@ -153,8 +157,15 @@ export function StaffPage() {
   useEffect(() => {
     setCart([]);
     setReceipt(null);
-    setPendingCheckoutKey(null);
   }, [organizationId]);
+
+  useEffect(() => {
+    if (!session || !organizationId) {
+      setPendingCheckout(null);
+      return;
+    }
+    setPendingCheckout(loadPendingCheckout(session.user.id, organizationId));
+  }, [session?.user.id, organizationId]);
 
   useEffect(() => {
     if (!session || !organizationId) {
@@ -312,7 +323,7 @@ export function StaffPage() {
   }
 
   function editProduct(product: Product) {
-    if (pendingCheckoutKey) return;
+    if (pendingCheckout) return;
     setEditingProduct(product);
     setSku(product.sku);
     setBarcode(product.barcode ?? "");
@@ -430,44 +441,88 @@ export function StaffPage() {
     }
   }
 
+  async function submitCheckout(pending: PendingCheckout) {
+    if (!session) return;
+    setSaving(true);
+    setError("");
+    setMessage("");
+    let result: { sale: SaleReceipt };
+    try {
+      result = await checkoutSale(session.access_token, pending.organizationId, pending.input);
+    } catch (reason) {
+      const definitelyRejected = reason instanceof ApiError && [
+        "CASH_SHIFT_REQUIRED",
+        "INSUFFICIENT_STOCK",
+        "PRODUCT_NOT_AVAILABLE",
+        "PAYMENT_INSUFFICIENT",
+        "PAYMENT_AMOUNT_MISMATCH",
+        "INVALID_SALE",
+        "SALE_NOT_ALLOWED"
+      ].includes(reason.code);
+      if (definitelyRejected) {
+        clearPendingCheckout(session.user.id, pending.organizationId);
+        setPendingCheckout((current) =>
+          current?.input.idempotencyKey === pending.input.idempotencyKey ? null : current
+        );
+      }
+      setError(reason instanceof Error ? reason.message : "No pudimos registrar la venta.");
+      setSaving(false);
+      return;
+    }
+
+    clearPendingCheckout(session.user.id, pending.organizationId);
+    setPendingCheckout((current) =>
+      current?.input.idempotencyKey === pending.input.idempotencyKey ? null : current
+    );
+    setReceipt(result.sale);
+    setCart([]);
+    setTendered("");
+    setMessage("Venta registrada correctamente.");
+    try {
+      const [productResult, saleResult] = await Promise.all([
+        getProducts(session.access_token, pending.organizationId, search),
+        getSales(session.access_token, pending.organizationId)
+      ]);
+      if (organizationId === pending.organizationId) {
+        setProducts(productResult.products);
+        setSales(saleResult.sales);
+      }
+    } catch {
+      setError("La venta quedó registrada; no pudimos actualizar el catálogo y las ventas.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function finishSale(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!session || !organizationId || !cashShift || cart.length === 0) return;
+    if (!session || !organizationId) return;
+    if (pendingCheckout) {
+      if (pendingCheckout.organizationId !== organizationId) {
+        setError("Vuelve al negocio que tiene la venta pendiente para reintentarla.");
+        return;
+      }
+      await submitCheckout(pendingCheckout);
+      return;
+    }
+    if (!cashShift || cart.length === 0) return;
     if (paymentMethod === "cash" && (cashTenderedCents === null || cashTenderedCents < totals.total)) {
       setError("El efectivo recibido no cubre el total.");
       return;
     }
-    setSaving(true);
-    setError("");
-    setMessage("");
-    try {
-      const idempotencyKey = pendingCheckoutKey ?? crypto.randomUUID();
-      setPendingCheckoutKey(idempotencyKey);
-      const result = await checkoutSale(session.access_token, organizationId, {
-        items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
-        paymentMethod,
-        tenderedCents: paymentMethod === "cash" ? cashTenderedCents! : totals.total,
-        idempotencyKey
-      });
-      setReceipt(result.sale);
-      setCart([]);
-      setPendingCheckoutKey(null);
-      setTendered("");
-      setMessage("Venta registrada correctamente.");
-      const [productResult, saleResult] = await Promise.all([
-        getProducts(session.access_token, organizationId, search),
-        getSales(session.access_token, organizationId)
-      ]);
-      setProducts(productResult.products);
-      setSales(saleResult.sales);
-    } catch (reason) {
-      if (reason instanceof ApiError && reason.code !== "INTERNAL_ERROR") {
-        setPendingCheckoutKey(null);
-      }
-      setError(reason instanceof Error ? reason.message : "No pudimos registrar la venta.");
-    } finally {
-      setSaving(false);
+    const input: CheckoutInput = {
+      items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
+      paymentMethod,
+      tenderedCents: paymentMethod === "cash" ? cashTenderedCents! : totals.total,
+      idempotencyKey: crypto.randomUUID()
+    };
+    const pending: PendingCheckout = { organizationId, input };
+    if (!savePendingCheckout(session.user.id, pending)) {
+      setError("No pudimos guardar una referencia segura para reintentar. La venta no se envió.");
+      return;
     }
+    setPendingCheckout(pending);
+    await submitCheckout(pending);
   }
 
   async function saveFeedback(item: CustomerFeedback) {
