@@ -194,3 +194,41 @@ export function checkoutSale(accessToken: string, organizationId: string, input:
 export function getSales(accessToken: string, organizationId: string): Promise<{ sales: SaleSummary[] }> {
   return request(`/api/v1/staff/organizations/${encodeURIComponent(organizationId)}/sales`, undefined, accessToken);
 }
+
+export type FeedbackStatus = "new" | "in_review" | "resolved";
+
+export type CustomerFeedback = {
+  id: number | string;
+  kind: FeedbackKind;
+  rating: number | null;
+  customerName: string | null;
+  customerEmail: string | null;
+  contactConsent: boolean;
+  message: string;
+  status: FeedbackStatus;
+  staffResponse: string | null;
+  createdAt: string;
+  respondedAt: string | null;
+};
+
+export function getFeedback(accessToken: string, organizationId: string, status = ""): Promise<{ feedback: CustomerFeedback[] }> {
+  const query = status ? `?status=${encodeURIComponent(status)}` : "";
+  return request(
+    `/api/v1/staff/organizations/${encodeURIComponent(organizationId)}/feedback${query}`,
+    undefined,
+    accessToken
+  );
+}
+
+export function updateFeedback(
+  accessToken: string,
+  organizationId: string,
+  feedbackId: number | string,
+  changes: { status: FeedbackStatus; staffResponse: string | null }
+): Promise<{ feedback: CustomerFeedback }> {
+  return request(
+    `/api/v1/staff/organizations/${encodeURIComponent(organizationId)}/feedback/${encodeURIComponent(String(feedbackId))}`,
+    { method: "PATCH", body: JSON.stringify(changes) },
+    accessToken
+  );
+}
