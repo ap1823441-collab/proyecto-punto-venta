@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { getPublicOrganization, submitFeedback, type FeedbackKind, type Organization } from "./api";
 
 type Props = { slug: string };
