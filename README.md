@@ -48,7 +48,7 @@ La API está en [palomina-API](https://github.com/ap1823441-collab/palomina-API)
 
 ## Staging controlado en Windows 11
 
-Crea `.env.staging` desde `.env.staging.example` y apunta la API, Supabase y el origen del navegador al proyecto de staging. Con el API disponible, ejecuta `npm run check:staging`; el preflight verifica `VITE_API_BASE_URL`, /health, CORS/Authorization y la consulta de un negocio de prueba. Guía completa: [STAGING_WINDOWS.md del repositorio API](https://github.com/ap1823441-collab/palomina-API/blob/codex/customer-feedback-api/docs/STAGING_WINDOWS.md).
+Crea `.env.staging` desde `.env.staging.example` y apunta la API, Supabase y el origen del navegador al proyecto de staging. Con el API disponible, ejecuta `npm run check:staging`; el preflight verifica `VITE_API_BASE_URL`, /health, CORS/Authorization y la consulta de un negocio de prueba. Guía completa: [STAGING_WINDOWS.md del repositorio API](https://github.com/ap1823441-collab/palomina-API/blob/codex/customer-feedback-api/docs/STAGING_WINDOWS.md). Resultados y bloqueos: [STAGING_PREPARATION_REPORT.md](https://github.com/ap1823441-collab/palomina-API/blob/codex/customer-feedback-api/docs/STAGING_PREPARATION_REPORT.md).
 
 ## Revisiones y verificaciones
 
