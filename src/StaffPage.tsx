@@ -6,12 +6,16 @@ import {
   closeCashShift,
   createProduct,
   getCashShift,
+  getFeedback,
   getProducts,
   getSales,
   getStaffOrganizations,
   openCashShift,
+  updateFeedback,
   updateProduct,
   type CashShift,
+  type CustomerFeedback,
+  type FeedbackStatus,
   type Product,
   type ProductInput,
   type SaleReceipt,
@@ -72,6 +76,9 @@ export function StaffPage() {
   const [organizationId, setOrganizationId] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
   const [sales, setSales] = useState<SaleSummary[]>([]);
+  const [feedback, setFeedback] = useState<CustomerFeedback[]>([]);
+  const [feedbackFilter, setFeedbackFilter] = useState<"" | FeedbackStatus>("");
+  const [feedbackDrafts, setFeedbackDrafts] = useState<Record<string, { status: FeedbackStatus; response: string }>>({});
   const [cashShift, setCashShift] = useState<CashShift | null>(null);
   const [shiftLoading, setShiftLoading] = useState(false);
   const [search, setSearch] = useState("");
@@ -196,6 +203,31 @@ export function StaffPage() {
   const canSell = selectedOrganization
     ? ["owner", "admin", "manager", "cashier"].includes(selectedOrganization.role)
     : false;
+
+  useEffect(() => {
+    const canReviewFeedback = selectedOrganization
+      ? ["owner", "admin", "manager"].includes(selectedOrganization.role)
+      : false;
+    if (!session || !organizationId || !canReviewFeedback) {
+      setFeedback([]);
+      return;
+    }
+    let active = true;
+    getFeedback(session.access_token, organizationId, feedbackFilter)
+      .then(({ feedback: rows }) => {
+        if (!active) return;
+        setFeedback(rows);
+        setFeedbackDrafts(Object.fromEntries(rows.map((item) => [
+          String(item.id),
+          { status: item.status, response: item.staffResponse ?? "" }
+        ])));
+      })
+      .catch((reason: unknown) => {
+        if (active) setError(reason instanceof Error ? reason.message : "No pudimos cargar las opiniones.");
+      });
+    return () => { active = false; };
+  }, [session?.access_token, organizationId, selectedOrganization?.role, feedbackFilter]);
+
   const totals = useMemo(() => sumTotals(cart), [cart]);
   const cashTenderedCents = toCents(tendered);
   const changeCents = paymentMethod === "cash" && cashTenderedCents !== null
@@ -392,6 +424,32 @@ export function StaffPage() {
         setPendingCheckoutKey(null);
       }
       setError(reason instanceof Error ? reason.message : "No pudimos registrar la venta.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveFeedback(item: CustomerFeedback) {
+    if (!session || !organizationId) return;
+    const draft = feedbackDrafts[String(item.id)];
+    if (!draft) return;
+    setSaving(true);
+    setError("");
+    try {
+      const { feedback: updated } = await updateFeedback(
+        session.access_token,
+        organizationId,
+        item.id,
+        { status: draft.status, staffResponse: draft.response.trim() || null }
+      );
+      setFeedback((current) => current.map((row) => row.id === updated.id ? updated : row));
+      setFeedbackDrafts((current) => ({
+        ...current,
+        [String(updated.id)]: { status: updated.status, response: updated.staffResponse ?? "" }
+      }));
+      setMessage("Seguimiento guardado. La respuesta quedó registrada en el sistema.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No pudimos guardar el seguimiento.");
     } finally {
       setSaving(false);
     }
@@ -598,6 +656,54 @@ export function StaffPage() {
             <tbody>{sales.map((sale) => <tr key={sale.id}><td>{formatDate(sale.createdAt)}</td><td>{sale.paymentMethod === "cash" ? "Efectivo" : sale.paymentMethod === "card" ? "Tarjeta externa" : "Transferencia"}</td><td>Registrada</td><td className="price-cell">{money(sale.totalCents)}</td></tr>)}</tbody>
           </table></div>
         </section>}
+
+        {selectedOrganization && canEditProducts && (
+          <section className="feedback-inbox-section">
+            <div className="catalog-management-heading">
+              <div><p className="eyebrow">ATENCIÓN AL CLIENTE</p><h2>Opiniones y quejas</h2></div>
+              <label className="feedback-filter">Filtrar
+                <select value={feedbackFilter} onChange={(event) => setFeedbackFilter(event.target.value as "" | FeedbackStatus)}>
+                  <option value="">Todos los estados</option>
+                  <option value="new">Nuevos</option>
+                  <option value="in_review">En revisión</option>
+                  <option value="resolved">Resueltos</option>
+                </select>
+              </label>
+            </div>
+            <p className="feedback-inbox-note">Solo personas propietarias, administradoras o gerentes pueden consultar estos mensajes. Guardar una respuesta no envía un correo automático.</p>
+            {feedback.length === 0 ? (
+              <div className="catalog-card catalog-empty"><strong>No hay mensajes con este filtro</strong><span>Los mensajes nuevos aparecerán aquí cuando los clientes escriban.</span></div>
+            ) : <div className="feedback-inbox-list">
+              {feedback.map((item) => {
+                const draft = feedbackDrafts[String(item.id)] ?? { status: item.status, response: item.staffResponse ?? "" };
+                return <article className="feedback-inbox-card" key={item.id}>
+                  <header>
+                    <div><span className={item.kind === "complaint" ? "feedback-kind is-complaint" : "feedback-kind"}>{item.kind === "complaint" ? "Queja" : "Opinión"}</span>{item.rating !== null && <span className="feedback-rating">★ {item.rating}/5</span>}</div>
+                    <time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time>
+                  </header>
+                  <p className="feedback-message">{item.message}</p>
+                  <div className="feedback-customer">
+                    <span>{item.customerName || "Cliente anónimo"}</span>
+                    {item.contactConsent && item.customerEmail && <a href={`mailto:${item.customerEmail}`}>{item.customerEmail}</a>}
+                  </div>
+                  <div className="feedback-followup">
+                    <label>Estado
+                      <select value={draft.status} onChange={(event) => setFeedbackDrafts((current) => ({ ...current, [String(item.id)]: { ...draft, status: event.target.value as FeedbackStatus } }))}>
+                        <option value="new">Nuevo</option>
+                        <option value="in_review">En revisión</option>
+                        <option value="resolved">Resuelto</option>
+                      </select>
+                    </label>
+                    <label>Respuesta interna para seguimiento
+                      <textarea maxLength={4000} value={draft.response} onChange={(event) => setFeedbackDrafts((current) => ({ ...current, [String(item.id)]: { ...draft, response: event.target.value } }))} placeholder="Anota la respuesta o el seguimiento acordado…" />
+                    </label>
+                    <button className="button button-secondary" disabled={saving} onClick={() => void saveFeedback(item)}>Guardar seguimiento</button>
+                  </div>
+                </article>;
+              })}
+            </div>}
+          </section>
+        )}
 
         {error && <div className="form-error staff-message" role="alert">{error}</div>}
         {message && <div className="staff-success" role="status">{message}</div>}
