@@ -31,6 +31,7 @@ jobs:
       - run: npm install --no-audit --no-fund
       - name: Probar el programa en ${{ matrix.orden }}
         run: npx electron pruebas/escritorio.js
+      - run: npm version --no-git-tag-version "1.2.${{ github.run_number }}"
       - name: Crear el instalador
         run: npm run ${{ matrix.orden }}
         env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
@@ -38,11 +39,12 @@ jobs:
         with: { name: "PALOMINA-POS-${{ matrix.orden }}", path: "${{ matrix.archivo }}", if-no-files-found: error }
   publicar:
     needs: computadora
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with: { path: listo, merge-multiple: true }
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          (cd listo && sha256sum * | tee SHA256.txt)
-          gh release create "computadora-v1.1.${{ github.run_number }}" listo/* --repo "$GITHUB_REPOSITORY" --latest=false --title "PALOMINA POS para Windows y Mac 1.1.${{ github.run_number }}" --notes "Instaladores sin firma comercial: Windows y Mac mostrarán un aviso la primera vez. No se han probado con impresoras físicas."
+          ls listo/PALOMINA-POS-* && (cd listo && sha256sum * | tee SHA256.txt)
+          gh release create "computadora-v1.2.${{ github.run_number }}" listo/* --repo "$GITHUB_REPOSITORY" --latest=false --title "PALOMINA POS para Windows y Mac 1.2.${{ github.run_number }}" --notes "Instaladores sin firma comercial: Windows y Mac mostrarán un aviso la primera vez. No se han probado con impresoras físicas."

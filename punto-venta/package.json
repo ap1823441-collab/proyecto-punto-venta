@@ -1,7 +1,7 @@
 {
   "name": "palomina-pos-app",
   "productName": "PALOMINA POS",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "Punto de venta para papelerías y otros negocios",
   "author": "PALOMINA POS",
   "private": true,
@@ -26,7 +26,7 @@
     "afterPack": "./escritorio/firma-local.js",
     "win": { "target": "nsis", "icon": "recursos/icon.png" },
     "nsis": { "oneClick": true, "artifactName": "PALOMINA-POS-Windows.${ext}" },
-    "mac": { "target": "dmg", "icon": "recursos/icon.png", "identity": null, "category": "public.app-category.business", "extendInfo": { "NSLocalNetworkUsageDescription": "Para encontrar tus impresoras WiFi." } },
+    "mac": { "target": "dmg", "icon": "recursos/icon.png", "identity": null, "category": "public.app-category.business", "extendInfo": { "NSLocalNetworkUsageDescription": "Para encontrar tus impresoras WiFi.", "NSCameraUsageDescription": "Para escanear códigos de barras." } },
     "dmg": { "artifactName": "PALOMINA-POS-Mac-${arch}.${ext}" }
   }
 }

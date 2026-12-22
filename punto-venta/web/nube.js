@@ -7,7 +7,7 @@ const Nube=(()=>{
  const abrirDB=()=>new Promise((ok,no)=>{if(db)return ok(db);const r=indexedDB.open("puntoventa",1);
   r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore("reg",{keyPath:["e","id"]});d.createObjectStore("cola",{keyPath:["e","n"]});d.createObjectStore("meta",{keyPath:"e"})};
   r.onsuccess=()=>ok(db=r.result);r.onerror=()=>no(r.error)});
- const tx=f=>new Promise((ok,no)=>{const t=db.transaction(["reg","cola","meta"],"readwrite");f(n=>t.objectStore(n));t.oncomplete=()=>ok();t.onerror=t.onabort=()=>no(t.error)});
+ const tx=f=>new Promise((ok,no)=>{const t=db.transaction(["reg","cola","meta"],"readwrite",{durability:"strict"});f(n=>t.objectStore(n));t.oncomplete=()=>ok();t.onerror=t.onabort=()=>no(t.error)});
  const todo=(n,e)=>new Promise((ok,no)=>{const r=db.transaction(n).objectStore(n).getAll(IDBKeyRange.bound([e],[e,[]]));r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
  const uno=e=>new Promise((ok,no)=>{const r=db.transaction("meta").objectStore("meta").get(e);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 
@@ -44,16 +44,18 @@ const Nube=(()=>{
    if(y.length===x.length+1&&igual(y.slice(0,-1),x)&&igual({...a,abonos:0},{...d,abonos:0}))return[{k:"abono",id,a:y.at(-1)}];
    if(d.entregado&&!a.entregado&&igual({...a,entregado:0},{...d,entregado:0}))return[{k:"entregar",id}]}
   return igual(a,d)?[]:[{k:"set",id,d}]}
- let n=0;
+ let n=0,buf=null;
+ // Varios cambios como uno solo: la venta y sus existencias se guardan juntas.
+ async function lote(abre){if(abre){buf=[];return}const ops=buf||[];buf=null;if(!ops.length)return;await tx(s=>ops.forEach(o=>s("cola").put({e:esp(),n:o.n_,o})));estado();clearTimeout(timer);timer=setTimeout(sincronizar,150)}
  async function cambio(id,d,ref){
   const ops=operaciones(id,d,ref).map(o=>({...o,op:crypto.randomUUID(),n_:Date.now()*1000+(n++%1000)}));if(!ops.length)return;
-  cola.push(...ops);recalcular(id);
+  cola.push(...ops);recalcular(id);if(buf){buf.push(...ops);return}
   await tx(s=>ops.forEach(o=>s("cola").put({e:esp(),n:o.n_,o})));
   estado();clearTimeout(timer);timer=setTimeout(sincronizar,150)}
  const estado=t=>avisar(t||(cola.length?`Guardado en este equipo. Subiendo ${cola.length} cambios…`:"✅ Todo guardado y sincronizado"),cola.length);
 
  async function sincronizar(){
-  if(!neg)return;if(ocupado){pend=true;return}
+  if(!neg)return;if(ocupado||buf){pend=true;return}
   ocupado=true;pend=false;clearTimeout(timer);const mio=neg;
   try{for(;;){
     const lote=cola.slice(0,300),r=await rpc("pv_sincronizar",{p_negocio:neg,p_desde:version,p_ops:lote.map(({n_,...o})=>o)});
@@ -98,7 +100,7 @@ const Nube=(()=>{
    if(!j.access_token)return{codigo:c};
    await pedir("/rest/v1/rpc/pv_unirse",{p_codigo:c},j.access_token);sincronizar();return{codigo:""}},
   async cambiarClave(clave){await vigente();await pedir("/auth/v1/user",{password:clave},true,"PUT")},
-  rpc,sincronizar,cambio,
+  rpc,sincronizar,cambio,lote,
   async abrir(id){await abrirDB();neg=id;guarda("pv.neg",id);const e=esp(),[r,q,mt]=[await todo("reg",e),await todo("cola",e),await uno(e)];
    base=Object.fromEntries(r.map(x=>[x.id,x.d]));Object.assign(base,mt?.miembros||{});version=mt?.version||0;info=mt?.info||null;
    cola=q.map(x=>({...x.o,n_:x.n}));D={};new Set([...Object.keys(base),...cola.map(o=>o.id)]).forEach(recalcular);

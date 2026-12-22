@@ -7,3 +7,4 @@ LLAVE_ANDROID*
 !.env.example
 !.env.staging.example
 node_modules/
+__pycache__/

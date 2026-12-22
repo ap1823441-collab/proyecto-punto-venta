@@ -16,19 +16,22 @@ Guarda la llave en un lugar seguro y nunca la subas como archivo: sin ella no po
 
 ## 3. Conectar
 1. En la computadora: **Conectar varios equipos**, pega dirección y clave, y toca **Crear cuenta nueva > Administrador**.
-2. Otro equipo tuyo: **Cajas > Copiar código de conexión**, y entra con tu mismo correo.
-3. Un usuario u otro administrador: **Cajas > Crear usuario o administrador**. Escribe nombre, correo, contraseña y permiso, y mándale el código que aparece. Si prefieres que elija su propia contraseña, usa **Invitar con código**.
+2. Otro equipo tuyo: **Configuración > Negocio > Copiar código de conexión**, y entra con tu mismo correo.
+3. Un usuario u otro administrador: **Configuración > Usuarios > Crear usuario o administrador**. Escribe nombre, correo, contraseña y permiso, y mándale el código que aparece. Si prefieres que elija su propia contraseña, usa **Invitar con código**.
 4. Otro negocio: **Mis negocios > Crear otro negocio**. Sus datos quedan separados. Si quieres un servidor aparte, crea otro proyecto de Supabase y conéctalo con otra instalación.
-5. Tus datos anteriores: **Finanzas > Respaldo > Recuperar**. Hazlo una sola vez.
+5. Tus datos anteriores: **Configuración > Datos y respaldo > Recuperar**. Hazlo una sola vez.
 
 ## Avisos
 - Windows y Mac avisan que el programa no está firmado. Windows: **Más información > Ejecutar de todas formas**. Mac: **Configuración > Privacidad y seguridad > Abrir de todos modos**.
 - El plan gratis de Supabase no hace respaldos y se pausa tras una semana sin uso. Descarga tu respaldo a diario.
-- Los cajeros reciben el costo de los productos en su equipo, aunque no se les muestre.
+- Los costos solo llegan a quien tiene permiso de productos, compras o finanzas.
 
 ## Más información
 - [Centro de impresión](docs/IMPRESION.md)
 - [WhatsApp](docs/WHATSAPP.md)
+- [Auditoría y plan](docs/AUDITORIA.md)
+- [Compatibilidad de impresoras](docs/COMPATIBILIDAD.md)
+- [Pruebas](docs/PRUEBAS.md)
 
 ## Pruebas (para programadores)
-`bash pruebas/base.sh && python3 pruebas/servidor.py && python3 pruebas/app.py && python3 pruebas/centro.py && python3 pruebas/impresoras.py`
+`bash pruebas/base.sh && python3 pruebas/servidor.py && python3 pruebas/app.py && python3 pruebas/modulos.py && python3 pruebas/centro.py && python3 pruebas/impresoras.py`

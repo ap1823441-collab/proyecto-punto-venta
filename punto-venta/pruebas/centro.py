@@ -2,6 +2,7 @@
 import http.server, functools, threading, sys, re, subprocess, json, base64, os
 from playwright.sync_api import sync_playwright
 from PIL import Image, ImageDraw
+from util import va
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(s, *a): pass
 Q.extensions_map['.mjs'] = 'text/javascript'
@@ -17,8 +18,8 @@ with sync_playwright() as p:
         c = b.new_context(viewport={'width': w, 'height': h}, accept_downloads=True, **k); g = c.new_page(); g.set_default_timeout(8000)
         g.on('pageerror', lambda e: err.append(str(e))); g.on('console', lambda m: err.append(m.text) if m.type == 'error' else None)
         g.goto('http://127.0.0.1:5548/'); g.click('[data-paso=local]'); g.fill('#lu', 'Ana'); g.fill('#lp', '1234'); g.fill('#lr', 'sol'); g.click('#lbtn'); g.wait_for_selector('#salir')
-        g.click('[data-t=inv]'); g.fill('#imp', '\n'.join(f'Producto {i} con nombre largo\t10\t{20+i}\t{i}\t75{i:03}' for i in range(1, 91))); g.click('#gimp'); g.wait_for_timeout(300)
-        g.click('[data-t=vender]'); g.fill('#buscar', '3*75005'); g.press('#buscar', 'Enter'); g.click('#cobrar'); return c, g
+        va(g,'inv','imp'); g.fill('#imp', '\n'.join(f'Producto {i} con nombre largo\t10\t{20+i}\t{i}\t75{i:03}' for i in range(1, 91))); g.click('#gimp'); g.wait_for_timeout(300)
+        va(g,'vender'); g.fill('#buscar', '3*75005'); g.press('#buscar', 'Enter'); g.click('#cobrar'); return c, g
     L = lambda g: g.wait_for_timeout(450)
     hojas = lambda g: g.locator('.ci-hojas canvas').count()
     info = lambda g: g.inner_text('.ci-hojas figcaption >> nth=0')

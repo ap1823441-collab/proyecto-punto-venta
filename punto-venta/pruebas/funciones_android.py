@@ -25,7 +25,8 @@ def ver():
         time.sleep(1)
     raise RuntimeError('No se pudo leer la pantalla')
 
-def cumple(n, id=None, txt=None, cls=None):
+def cumple(n, id=None, txt=None, cls=None, exacto=None):
+    if exacto is not None and n['txt'].strip() != exacto: return False
     return (id is None or n['id'] == id) and (txt is None or txt in n['txt']) and (cls is None or n['cls'].endswith(cls))
 
 def esperar(seg=20, **q):
@@ -57,8 +58,15 @@ def escribir(id, t):
 def arriba():
     for _ in range(6): adb('shell', 'input', 'swipe', str(ANCHO // 2), str(int(ALTO * .3)), str(ANCHO // 2), str(int(ALTO * .78)), '150')
 
+def directo(**q):
+    n = [x for x in [esperar(**q)] + [n for n in ver() if cumple(n, **q)] if x['w'] > 10][-1]
+    adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); time.sleep(1.2)
+
+BARRA = ['Inicio', 'Vender', 'Productos', 'Imprimir']
 def menu(t):
-    tocar(menu=True, txt=t); arriba()
+    if t in BARRA: tocar(menu=True, exacto=t)
+    else: tocar(menu=True, exacto='Más'); directo(exacto=t)
+    arriba()
 
 def abrir():
     adb('shell', 'am', 'start', '-W', '-n', f'{P}/.MainActivity'); time.sleep(4)
@@ -90,16 +98,16 @@ def entrar(primera):
     tocar(id='lbtn'); esperar(txt='Cerrar sesión')
 
 def producto():
-    menu('Productos')
+    menu('Productos'); tocar(txt='+ Agregar producto')
     for i, t in [('pn', 'Libreta'), ('pco', '10'), ('pp', '20'), ('ps', '5')]: escribir(i, t)
-    tocar(id='gprod'); time.sleep(1); menu('Vender'); esperar(txt='Quedan 5')
+    tocar(id='gprod'); time.sleep(1); esperar(txt='Guardado: Libreta'); menu('Vender'); esperar(txt='Quedan 5')
 
 def venta():
     tocar(txt='Libreta', cls='Button'); tocar(id='cobrar'); esperar(txt='Venta guardada')
     arriba(); esperar(txt='Quedan 4')
 
 def persistencia():
-    adb('shell', 'am', 'force-stop', P); abrir(); esperar(id='lu'); entrar(False); esperar(txt='Quedan 4')
+    adb('shell', 'am', 'force-stop', P); abrir(); esperar(id='lu'); entrar(False); esperar(txt='Panel principal'); foto('IMG1'); menu('Vender'); esperar(txt='Quedan 4')
 
 def panel(**q):
     """Toca algo dentro del panel de opciones del centro de impresión."""
@@ -114,7 +122,7 @@ def boton(id):
     n = esperar(id=id); adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); time.sleep(1)
 
 def centro():
-    if not [n for n in ver() if n['id'] == 'ci-imprimir']: tocar(menu=True, txt='Imprimir'); esperar(id='ci-imprimir')
+    if not [n for n in ver() if n['id'] == 'ci-imprimir']: tocar(menu=True, exacto='Imprimir'); arriba(); tocar(txt='Ventas y encargos'); esperar(id='ci-imprimir')
 
 def atras_a_app():
     for _ in range(4):
@@ -156,8 +164,28 @@ def termica():
     boton('ci-imprimir'); esperar(txt='ticket recibido, sin errores', seg=40); b = open('/tmp/termica.bin', 'rb').read(); print('térmica recibió', len(b), 'bytes')
     if not (b.startswith(b'\x1b@\x1dv0\0\x48\0') and b.endswith(b'\x1dVB\0')): raise RuntimeError('El ticket llegó mal')
 
+def actualizar():
+    """Instala la versión publicada anterior, guarda datos y pone la nueva encima, como lo hará el usuario."""
+    adb('uninstall', P); adb('install', 'anterior.apk'); abrir(); entrar(True)
+    tocar(menu=True, txt='Productos'); arriba()
+    for i, t in [('pn', 'Goma'), ('pco', '2'), ('pp', '7'), ('ps', '9')]: escribir(i, t)
+    tocar(id='gprod'); time.sleep(1); tocar(menu=True, txt='Vender'); arriba(); esperar(txt='Quedan 9'); tocar(txt='Goma', cls='Button'); tocar(id='cobrar'); esperar(txt='Venta guardada')
+    adb('shell', 'am', 'force-stop', P); s = adb('install', '-r', 'apk/PALOMINA-POS.apk')
+    if 'Success' not in s: raise RuntimeError('No se instaló encima: ' + s)
+    abrir(); esperar(id='lu'); entrar(False); esperar(txt='Panel principal'); menu('Vender'); esperar(txt='Goma'); esperar(txt='Quedan 8'); foto('IMG2'); print(adb('shell', 'dumpsys', 'package', P).split('versionName=')[1][:12])
+    adb('shell', 'pm', 'clear', P); adb('logcat', '-c'); abrir()
+
+def caja():
+    menu('Finanzas'); directo(exacto='Caja'); escribir('cf', '100'); tocar(id='abrecaja'); esperar(txt='Caja abierta'); foto('IMG6'); menu('Vender'); tocar(txt='Libreta', cls='Button'); tocar(id='cobrar'); esperar(txt='Venta guardada'); menu('Finanzas'); esperar(txt='$120.00')
+
+def escaner():
+    menu('Vender'); directo(id='escanear'); time.sleep(3)
+    b = [n for n in ver() if 'foreground_only' in n['id'] or 'permission_allow' in n['id']]
+    if not b: raise RuntimeError('Android no pidió permiso de cámara')
+    adb('shell', 'input', 'tap', str(b[0]['x']), str(b[0]['y'])); esperar(txt='Acerca el código', seg=30); time.sleep(2); foto('IMG7'); directo(id='dno'); esperar(id='cobrar')
+
 def archivos():
-    boton('ci-cerrar') ; esperar(txt='Vender'); menu('Finanzas'); tocar(id='rest'); paquete_visible('documentsui'); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()
+    boton('ci-cerrar') ; esperar(txt='Impresión'); menu('Configuración'); directo(exacto='Datos y respaldo'); tocar(id='rest'); paquete_visible('documentsui'); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()
 
 def registro():
     """Falla solo por errores de la propia app; los del sistema se muestran para revisarlos."""
@@ -177,8 +205,8 @@ def registro():
 
 if __name__ == '__main__' and 'unittest' not in sys.argv:
     adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0'); adb('shell', 'pm', 'clear', P); adb('logcat', '-c'); abrir()
-    for n, f in [('Crear administrador y entrar', lambda: entrar(True)), ('Alta de producto e inventario', producto), ('Venta descuenta inventario', venta),
-                 ('Los datos siguen tras cerrar la app', persistencia), ('Impresión con la ventana de Android', imprimir), ('Archivo entregado a WhatsApp (receptor de prueba)', whatsapp), ('Impresión directa IPP por red', ipp), ('Impresión directa ESC/POS por red', termica), ('Abre el selector de archivos', archivos), ('Sin errores críticos en Logcat', registro)]: prueba(n, f)
+    for n, f in ([('Actualizar desde la versión 1.1.12 conserva los datos', actualizar)] if os.path.exists('anterior.apk') else []) + [('Crear administrador y entrar', lambda: entrar(True)), ('Alta de producto e inventario', producto), ('Venta descuenta inventario', venta),
+                 ('Los datos siguen tras cerrar la app', persistencia), ('Abrir caja, vender y cuadrar el efectivo', caja), ('Permiso y cámara del escáner', escaner), ('Impresión con la ventana de Android', imprimir), ('Archivo entregado a WhatsApp (receptor de prueba)', whatsapp), ('Impresión directa IPP por red', ipp), ('Impresión directa ESC/POS por red', termica), ('Abre el selector de archivos', archivos), ('Sin errores críticos en Logcat', registro)]: prueba(n, f)
     bien = all(o for _, o, _ in res)
     open('prueba/resultado.md', 'w').write('Pruebas en Android 14 virtual:\n\n' + '\n'.join(f"- {'✅' if o else '❌'} {n}{': ' + d if d else ''}" for n, o, d in res) + '\n- ⚪ No se prueban aquí: papel real, Bluetooth, USB, WhatsApp real y Supabase.\n')
     open('prueba/funciones.txt', 'w').write('si' if bien else 'no')

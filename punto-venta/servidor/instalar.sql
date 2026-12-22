@@ -113,6 +113,38 @@ begin
   return i.negocio_id;
 end $$;
 
+-- ¿Puede ver costos y ganancias?
+create or replace function public.pv_ve_costos(m public.miembros) returns boolean
+language sql immutable set search_path = '' as $$
+  select public.pv_puede(m,'inv') or public.pv_puede(m,'gas') or public.pv_puede(m,'fin')
+$$;
+
+-- Quita costos de un registro antes de mandarlo a quien no debe verlos.
+create or replace function public.pv_sin_costos(d jsonb) returns jsonb
+language sql immutable set search_path = '' as $$
+  select case d->>'t'
+    when 'p' then d - 'costo'
+    when 'v' then (d - 'costo') || jsonb_build_object('items', coalesce((select jsonb_agg(i - 'costo') from jsonb_array_elements(d->'items') i), '[]'))
+    else d end
+$$;
+
+-- El equipo de un cajero no conoce los costos: los pone el servidor al recibir la venta.
+create or replace function public.pv_costear(p_neg uuid, d jsonb) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare i jsonb; x jsonb; its jsonb := '[]'; c numeric; tot numeric := 0;
+begin
+  for i in select value from jsonb_array_elements(coalesce(d->'items','[]')) loop
+    c := 0;
+    for x in select value from jsonb_array_elements(coalesce(i->'partes','[]')) loop
+      c := c + coalesce((select (r.datos->>'costo')::numeric from public.registros r where r.negocio_id = p_neg and r.id = x->>'id'), 0) * coalesce((x->>'q')::numeric, 1);
+    end loop;
+    if jsonb_array_length(coalesce(i->'partes','[]')) = 0 then c := coalesce((i->>'costo')::numeric, 0); end if;
+    its := its || jsonb_build_array(i || jsonb_build_object('costo', c));
+    tot := tot + c * coalesce((i->>'q')::numeric, 1);
+  end loop;
+  return d || jsonb_build_object('items', its, 'costo', tot);
+end $$;
+
 -- Aplica una operación. Devuelve null si se aceptó, o el motivo del rechazo.
 create or replace function public.pv_aplicar(p_neg uuid, yo public.miembros, o jsonb) returns text
 language plpgsql security definer set search_path = '' as $$
@@ -152,12 +184,22 @@ begin
         if d ? 'entrega' then if not public.pv_puede(yo,'enc') then return 'Sin permiso para encargos'; end if;
         elsif d->>'pago' = 'Fiado' and not public.pv_puede(yo,'fiado') then return 'Sin permiso para vender fiado'; end if;
         if yo.rol <> 'admin' then d := d || jsonb_build_object('vendedor', yo.nombre); end if;
+        if not public.pv_ve_costos(yo) then d := public.pv_costear(p_neg, d); end if;
       end if;
     elsif t = 'p' then
       if not (public.pv_puede(yo,'inv') or (vivo and public.pv_puede(yo,'gas'))) then return 'Sin permiso para cambiar productos'; end if;
       -- La existencia solo cambia con movimientos, para que dos cajas no se pisen.
       d := d || jsonb_build_object('s', case when vivo then coalesce((r.datos->>'s')::numeric,0) else 0 end);
     elsif t = 'g' then if not public.pv_puede(yo,'gas') then return 'Sin permiso para gastos'; end if;
+    elsif t in ('r','o') then if not public.pv_puede(yo,'gas') then return 'Sin permiso para compras'; end if;
+    elsif t = 'b' then
+      -- Bitácora: solo se agrega, y el autor y la hora los pone el servidor.
+      if hay and yo.rol <> 'admin' then return 'La bitácora no se modifica'; end if;
+      if hay then return null; end if;
+      d := d || jsonb_build_object('u', yo.nombre, 'fs', floor(extract(epoch from now()) * 1000));
+    elsif t in ('a','j') then
+      if not public.pv_puede(yo,'fin') then return 'Sin permiso para caja'; end if;
+      if vivo then return 'Los movimientos de caja no se modifican'; end if;
     elsif t = 'c' then if not public.pv_puede(yo,'fin') then return 'Sin permiso para corte de caja'; end if;
     elsif t = 'l' then null; -- directorio de clientes: lo usan todos
     elsif t in ('k','m','n') then if yo.rol <> 'admin' then return 'Solo el administrador puede hacer eso'; end if;
@@ -179,7 +221,7 @@ begin
 
   elsif k = 'del' then
     if not vivo then return null; end if;
-    if not (case t when 'v' then public.pv_puede(yo,'fin') when 'c' then public.pv_puede(yo,'fin')
+    if not (case t when 'v' then public.pv_puede(yo,'fin') when 'c' then public.pv_puede(yo,'fin') when 'j' then public.pv_puede(yo,'fin') when 'a' then false when 'b' then false when 'r' then public.pv_puede(yo,'gas') when 'o' then public.pv_puede(yo,'gas')
       when 'p' then public.pv_puede(yo,'inv') when 'g' then public.pv_puede(yo,'gas') when 'l' then true else yo.rol = 'admin' end)
       then return 'Sin permiso para borrar'; end if;
     d := r.datos;
@@ -214,11 +256,11 @@ begin
   end loop;
 
   select version into tope from public.negocios where id = p_negocio;
-  select count(*), max(version), coalesce(jsonb_agg(jsonb_build_object('id', id, 'd', case when borrado or oculto then null else datos end) order by version), '[]')
+  select count(*), max(version), coalesce(jsonb_agg(jsonb_build_object('id', id, 'd', case when borrado or oculto then null when public.pv_ve_costos(yo) then datos else public.pv_sin_costos(datos) end) order by version), '[]')
     into c, hasta, regs
     from (select id, datos, borrado, version,
-            (datos->>'t' = 'g' and not public.pv_puede(yo,'gas') and not public.pv_puede(yo,'fin'))
-            or (datos->>'t' = 'c' and not public.pv_puede(yo,'fin')) as oculto
+            (datos->>'t' in ('g','r','o') and not public.pv_puede(yo,'gas') and not public.pv_puede(yo,'fin'))
+            or (datos->>'t' in ('c','a','j') and not public.pv_puede(yo,'fin')) or (datos->>'t' = 'b' and yo.rol <> 'admin' and not public.pv_puede(yo,'inv')) as oculto
           from public.registros where negocio_id = p_negocio and version > p_desde order by version limit 1000) x;
   return jsonb_build_object(
     'version', case when c = 1000 then hasta else tope end, 'mas', c = 1000, 'registros', regs, 'rechazadas', malas,
@@ -227,7 +269,7 @@ begin
        from public.miembros where negocio_id = p_negocio and activo and (yo.rol = 'admin' or user_id = auth.uid())));
 end $$;
 
-revoke all on function public.pv_puede(public.miembros,text), public.pv_mis_negocios(), public.pv_crear_negocio(text,text),
+revoke all on function public.pv_ve_costos(public.miembros), public.pv_sin_costos(jsonb), public.pv_costear(uuid,jsonb), public.pv_puede(public.miembros,text), public.pv_mis_negocios(), public.pv_crear_negocio(text,text),
   public.pv_invitar(uuid,text,text), public.pv_unirse(text), public.pv_aplicar(uuid,public.miembros,jsonb),
   public.pv_sincronizar(uuid,bigint,jsonb) from public, anon, authenticated;
 grant usage on schema public to authenticated;

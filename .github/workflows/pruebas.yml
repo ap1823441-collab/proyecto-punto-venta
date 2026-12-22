@@ -1,0 +1,34 @@
+name: Pruebas del sistema
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["punto-venta/**", ".github/workflows/pruebas.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run: { working-directory: punto-venta }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -yqq postgresql-16 qpdf poppler-utils cups-ipp-utils zbar-tools > /dev/null
+          pip install -q playwright pillow opencv-contrib-python-headless && playwright install --with-deps chromium
+      - name: Servidor
+        run: sudo bash pruebas/base.sh && python3 pruebas/servidor.py
+      - name: Negocio y nube
+        run: python3 pruebas/app.py
+      - name: Módulos
+        run: python3 pruebas/modulos.py
+      - name: Centro de impresión
+        run: python3 pruebas/centro.py
+      - name: Impresoras
+        run: python3 pruebas/impresoras.py

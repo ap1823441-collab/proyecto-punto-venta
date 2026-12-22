@@ -116,6 +116,9 @@ jobs:
           sleep 3; cat /tmp/ippeve.log; ss -ltn | grep -E '8631|9100'
       - name: Armar el receptor que ocupa el lugar de WhatsApp en la prueba
         run: bash punto-venta/pruebas/receptor/armar.sh
+      - name: Descargar la versión anterior para probar la actualización
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release download android-v1.1.12 --repo "$GITHUB_REPOSITORY" --pattern PALOMINA-POS.apk --output anterior.apk
       - name: Instalar y abrir en un Android virtual
         env: { IPP: "10.0.2.2:8631", COLA: /tmp/cola }
         uses: reactivecircus/android-emulator-runner@v2
@@ -156,4 +159,4 @@ jobs:
         run: |
           PREVIA=(); if [ "$(cat prueba/funciones.txt)" != si ]; then PREVIA=(--prerelease); echo "::warning::Alguna prueba de funciones falló. Se publica como versión previa."; fi
           { echo "APK Release firmado de PALOMINA POS. Descarga PALOMINA-POS.apk en tu celular y ábrelo."; echo; cat prueba/resultado.md; echo; echo "SHA-256:"; cat apk/PALOMINA-POS.apk.sha256; } > notas.md
-          gh release create "${PREVIA[@]}" "android-v1.1.${{ github.run_number }}" apk/PALOMINA-POS.apk apk/PALOMINA-POS.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "${{ needs.preparar.outputs.sha }}" --title "PALOMINA POS Android 1.1.${{ github.run_number }}" --notes-file notas.md
+          gh release create "${PREVIA[@]}" "android-v1.2.${{ github.run_number }}" apk/PALOMINA-POS.apk apk/PALOMINA-POS.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "${{ needs.preparar.outputs.sha }}" --title "PALOMINA POS Android 1.2.${{ github.run_number }}" --notes-file notas.md
