@@ -13,6 +13,7 @@ for i in $(seq 1 20); do
   if grep -q "Usar solo en este equipo" prueba/pantalla.xml; then OK=si; break; fi
 done
 adb exec-out screencap -p > prueba/pantalla.png
+[ "$OK" = si ] || bash "$(dirname "$0")/diagnostico.sh"
 adb logcat -d > prueba/registro.txt
 adb shell pidof "$P" || { echo "::error::La app se cerró sola"; grep -A25 'FATAL EXCEPTION' prueba/registro.txt; exit 1; }
 [ "$OK" = si ] || { echo "::error::No apareció la pantalla de entrada"; grep -iE 'capacitor|chromium' prueba/registro.txt | tail -40; exit 1; }

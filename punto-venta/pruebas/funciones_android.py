@@ -70,7 +70,14 @@ def menu(t):
 
 def abrir():
     adb('shell', 'am', 'start', '-n', f'{P}/.MainActivity')  # sin -W: tras borrar datos, Android a veces no contesta
-    time.sleep(6)
+    t = time.time()
+    while time.time() - t < 45:  # la primera pantalla de la app tiene que aparecer sola
+        time.sleep(2)
+        if [n for n in ver() if n['pkg'] == P and ('PALOMINA' in n['txt'] or n['id'] in ('lu', 'ci-imprimir', 'nom'))]:
+            if time.time() - t > 15: print(f'arranque lento: {time.time() - t:.0f} s')
+            return
+    subprocess.run(['bash', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'diagnostico.sh')])
+    raise RuntimeError('La app no mostró su pantalla en 45 segundos')
 
 def paquete_visible(patron, seg=25):
     fin = time.time() + seg
