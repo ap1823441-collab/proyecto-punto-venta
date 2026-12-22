@@ -196,7 +196,14 @@ def precios():
     menu('PRICE'); directo(id='pivoz'); time.sleep(4); f = adb('shell', 'dumpsys', 'window').split('mCurrentFocus')[1][:120]
     if P in f: print('voz:', esperar(txt='no tiene dictado', seg=8)['txt'])
     else: print('voz: abrió el dictado de Android', f.strip()); adb('shell', 'input', 'keyevent', '4'); esperar(txt='No te escuché')
-    escribir('piq', 'libreta'); adb('shell', 'input', 'keyevent', '66'); esperar(txt='Todas las palabras'); foto('IMG8'); tocar(id='pibus'); esperar(txt='Conecta tu nube'); foto('IMG9'); arriba()
+    foco = lambda: adb('shell', 'dumpsys', 'window').split('mCurrentFocus')[1][:120]
+    directo(exacto='Foto'); time.sleep(5); f = foco()
+    if P in f: raise RuntimeError('«Foto» no abrió la cámara: ' + f)
+    print('foto: abrió', f.strip())
+    for _ in range(4):
+        if P in foco(): break
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    escribir('piq', 'libreta'); adb('shell', 'input', 'keyevent', '66'); esperar(txt='Mismo nombre'); foto('IMG8'); tocar(id='pibus'); esperar(txt='Conecta tu nube'); foto('IMG9'); arriba()
     tocar(txt='Mercado Libre'); time.sleep(4); f = adb('shell', 'dumpsys', 'window').split('mCurrentFocus')[1][:120]
     if P in f: raise RuntimeError('El enlace de la tienda no abrió fuera de la app: ' + f)
     adb('shell', 'am', 'force-stop', 'com.android.chrome'); abrir(); menu('Productos'); menu('PRICE'); arriba(); escribir('piq', 's'); esperar(txt='Ver ficha'); tocar(exacto='Ver ficha'); directo(exacto='Calcular precio'); esperar(txt='Lo que te cuesta'); esperar(txt='Recomendado'); esperar(txt='$15.50')
