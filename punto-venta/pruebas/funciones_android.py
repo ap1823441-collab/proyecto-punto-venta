@@ -1,5 +1,5 @@
 """Usa la app ya instalada en un Android virtual, tocando la pantalla como una persona."""
-import os, re, subprocess, sys, time
+import base64, os, re, subprocess, sys, time
 import xml.etree.ElementTree as ET
 P = 'mx.palomina.pos'
 os.makedirs('prueba', exist_ok=True)
@@ -70,11 +70,18 @@ def paquete_visible(patron, seg=25):
         time.sleep(1)
     raise RuntimeError('No se abrió la ventana del sistema: ' + patron)
 
+def foto(k):
+    t = base64.b64encode(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout).decode()
+    print('\n'.join(f'{k} ' + t[i:i + 3000] for i in range(0, len(t), 3000)))
+
 def prueba(nombre, f):
     try: f(); ok, det = True, ''
     except Exception as e: ok, det = False, str(e)
     res.append((nombre, ok, det)); print('ok   ' if ok else 'FALLA', nombre, det, flush=True)
-    with open(f'prueba/{len(res)}.png', 'wb') as s: s.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
+    img = subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout
+    with open(f'prueba/{len(res)}.png', 'wb') as s: s.write(img)
+    if len(res) in (2, 3):
+        t = base64.b64encode(img).decode(); print('\n'.join(f'IMG{len(res)} ' + t[i:i + 3000] for i in range(0, len(t), 3000)))
 
 def entrar(primera):
     if primera: tocar(txt='Usar solo en este equipo'); esperar(txt='Crea tu administrador')
@@ -95,16 +102,26 @@ def persistencia():
     adb('shell', 'am', 'force-stop', P); abrir(); esperar(id='lu'); entrar(False); esperar(txt='Quedan 4')
 
 def imprimir():
-    menu('Imprimir'); tocar(id='ibtn'); paquete_visible('printspooler'); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()
+    menu('Imprimir'); tocar(id='ibtn'); paquete_visible('printspooler'); time.sleep(4); foto('IMG9'); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()
 
 def archivos():
     menu('Finanzas'); tocar(id='rest'); paquete_visible('documentsui'); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()
 
 def registro():
-    log = adb('logcat', '-d'); open('prueba/registro-funciones.txt', 'w').write(log); pid = adb('shell', 'pidof', P).strip()
-    if not pid: raise RuntimeError('La app no sigue abierta')
-    malo = [l for l in log.splitlines() if (('FATAL EXCEPTION' in l or 'ANR in ' + P in l) or re.search(r'Uncaught|Content Security Policy', l))]
-    if any(f'Process: {P}' in l for l in log.splitlines()) or [l for l in malo if 'FATAL' not in l]: raise RuntimeError(' | '.join(malo)[:500])
+    """Falla solo por errores de la propia app; los del sistema se muestran para revisarlos."""
+    uid = re.search(r'(?:userId|appId|uid)[=:](\d+)', adb('shell', 'dumpsys', 'package', P)).group(1)
+    lineas = adb('logcat', '-d', '-v', 'threadtime,uid').splitlines(); open('prueba/registro-funciones.txt', 'w').write('\n'.join(lineas))
+    if not adb('shell', 'pidof', P).strip(): raise RuntimeError('La app no sigue abierta')
+    propios = []
+    for k, l in enumerate(lineas):
+        mia = re.match(r'\S+ \S+\s+' + uid + r'\s', l) or re.match(r'\S+ \S+\s+u0_a' + str(int(uid) - 10000) + r'\s', l)
+        cierre = f'Process: {P}' in l or f'ANR in {P}' in l
+        web = mia and re.search(r'Uncaught|Content Security Policy|Refused to|FATAL', l)
+        binder = 'Uncaught remote exception' in l
+        if cierre or web: propios.append(l)
+        if cierre or web or binder:
+            print(f'--- línea {k} (app={uid}, es de la app={bool(cierre or web)}, cliente es la app={("UID " + uid) in l})'); print('\n'.join(x[:260] for x in lineas[max(0, k - 4):k + 22]))
+    if propios: raise RuntimeError(' | '.join(propios)[:500])
 
 if __name__ == '__main__' and 'unittest' not in sys.argv:
     adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0'); adb('shell', 'pm', 'clear', P); adb('logcat', '-c'); abrir()
