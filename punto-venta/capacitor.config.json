@@ -1,1 +1,14 @@
-{"appId":"mx.palomina.pos","appName":"PALOMINA POS","webDir":"web","android":{"path":"android-app"}}
+{
+  "appId": "mx.palomina.pos",
+  "appName": "PALOMINA POS",
+  "webDir": "web",
+  "android": {
+    "path": "android-app"
+  },
+  "backgroundColor": "#070d1fff",
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}

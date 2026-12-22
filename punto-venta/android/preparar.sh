@@ -23,5 +23,14 @@ s = s.replace('</manifest>', """
 </manifest>""")
 open(f, 'w').write(s)
 P
+# Pantalla de arranque y fondo del ícono con el color de la marca.
+python3 - "$A/res/values" <<'P'
+import sys, os, re
+d = sys.argv[1]; f = d + '/styles.xml'; s = open(f).read()
+s, n = re.subn(r'(<style name="AppTheme.NoActionBarLaunch"[^>]*>)', r'\1\n        <item name="windowSplashScreenBackground">#070D1F</item>', s)
+print('estilo de arranque:', n); open(f, 'w').write(s)
+f = d + '/ic_launcher_background.xml'
+if os.path.exists(f): s = re.sub(r'#[0-9A-Fa-f]{6,8}', '#0B1430', open(f).read()); open(f, 'w').write(s)
+P
 sed -i -E "s/versionCode [0-9]+/versionCode ${1:-1}/; s/versionName \"[^\"]*\"/versionName \"1.2.${1:-1}\"/" android-app/app/build.gradle
 npx cap sync android

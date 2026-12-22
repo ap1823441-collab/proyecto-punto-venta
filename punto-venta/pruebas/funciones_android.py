@@ -69,7 +69,8 @@ def menu(t):
     arriba()
 
 def abrir():
-    adb('shell', 'am', 'start', '-W', '-n', f'{P}/.MainActivity'); time.sleep(4)
+    adb('shell', 'am', 'start', '-n', f'{P}/.MainActivity')  # sin -W: tras borrar datos, Android a veces no contesta
+    time.sleep(6)
 
 def paquete_visible(patron, seg=25):
     fin = time.time() + seg
@@ -173,7 +174,7 @@ def actualizar():
     adb('shell', 'am', 'force-stop', P); s = adb('install', '-r', 'apk/PALOMINA-POS.apk')
     if 'Success' not in s: raise RuntimeError('No se instaló encima: ' + s)
     abrir(); esperar(id='lu'); entrar(False); esperar(txt='Panel principal'); menu('Vender'); esperar(txt='Goma'); esperar(txt='Quedan 8'); foto('IMG2'); print(adb('shell', 'dumpsys', 'package', P).split('versionName=')[1][:12])
-    adb('shell', 'pm', 'clear', P); adb('logcat', '-c'); abrir()
+    adb('shell', 'am', 'force-stop', P); time.sleep(2); adb('shell', 'pm', 'clear', P); time.sleep(3); adb('logcat', '-c'); abrir()
 
 def caja():
     menu('Finanzas'); directo(exacto='Caja'); escribir('cf', '100'); tocar(id='abrecaja'); esperar(txt='Caja abierta'); foto('IMG6'); menu('Vender'); tocar(txt='Libreta', cls='Button'); tocar(id='cobrar'); esperar(txt='Venta guardada'); menu('Finanzas'); esperar(txt='$120.00')
@@ -204,7 +205,7 @@ def registro():
     if propios: raise RuntimeError(' | '.join(propios)[:500])
 
 if __name__ == '__main__' and 'unittest' not in sys.argv:
-    adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0'); adb('shell', 'pm', 'clear', P); adb('logcat', '-c'); abrir()
+    adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0'); adb('shell', 'am', 'force-stop', P); time.sleep(2); adb('shell', 'pm', 'clear', P); time.sleep(3); adb('logcat', '-c'); abrir()
     for n, f in ([('Actualizar desde la versión 1.1.12 conserva los datos', actualizar)] if os.path.exists('anterior.apk') else []) + [('Crear administrador y entrar', lambda: entrar(True)), ('Alta de producto e inventario', producto), ('Venta descuenta inventario', venta),
                  ('Los datos siguen tras cerrar la app', persistencia), ('Abrir caja, vender y cuadrar el efectivo', caja), ('Permiso y cámara del escáner', escaner), ('Impresión con la ventana de Android', imprimir), ('Archivo entregado a WhatsApp (receptor de prueba)', whatsapp), ('Impresión directa IPP por red', ipp), ('Impresión directa ESC/POS por red', termica), ('Abre el selector de archivos', archivos), ('Sin errores críticos en Logcat', registro)]: prueba(n, f)
     bien = all(o for _, o, _ in res)
