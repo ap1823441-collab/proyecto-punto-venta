@@ -2,10 +2,12 @@
 const{app,BrowserWindow,ipcMain,shell,Menu,session,protocol,net,dialog}=require("electron"),path=require("path"),fs=require("fs"),os=require("os"),{execFile}=require("child_process"),{pathToFileURL}=require("url"),red=require("./red"),mdns=require("./mdns");
 const WEB=path.join(__dirname,"..","web"),INICIO="palomina://app/index.html";let win;
 protocol.registerSchemesAsPrivileged([{scheme:"palomina",privileges:{standard:true,secure:true,supportFetchAPI:true,stream:true}}]);
+// Quien ya usaba el programa con su nombre anterior conserva sus datos: se sigue usando la misma carpeta.
+{const base=app.getPath("appData"),antes=path.join(base,"PALOMINA POS");if(app.getPath("userData")===path.join(base,app.getName())&&fs.existsSync(antes))app.setPath("userData",antes)}
 if(!app.requestSingleInstanceLock())app.quit();
 app.on("second-instance",()=>{if(win){if(win.isMinimized())win.restore();win.focus()}});
 const seguro=w=>{w.webContents.setWindowOpenHandler(({url})=>{if(/^https:\/\//.test(url))shell.openExternal(url);return{action:"deny"}});w.webContents.on("will-navigate",e=>e.preventDefault())};
-function abrir(){win=new BrowserWindow({width:1280,height:850,minWidth:380,minHeight:600,backgroundColor:"#070d1f",webPreferences:{preload:path.join(__dirname,"preload.js"),contextIsolation:true,sandbox:true,nodeIntegration:false}});seguro(win);win.loadURL(INICIO);win.on("closed",()=>win=null);return win}
+function abrir(){win=new BrowserWindow({width:1280,height:850,minWidth:380,minHeight:600,backgroundColor:"#0b1220",webPreferences:{preload:path.join(__dirname,"preload.js"),contextIsolation:true,sandbox:true,nodeIntegration:false}});seguro(win);win.loadURL(INICIO);win.on("closed",()=>win=null);return win}
 app.whenReady().then(()=>{
  protocol.handle("palomina",r=>{const u=new URL(r.url),f=path.normalize(path.join(WEB,decodeURIComponent(u.pathname)));if(u.host!=="app"||!f.startsWith(WEB+path.sep))return new Response("",{status:404});return net.fetch(pathToFileURL(f).href)});
  session.defaultSession.setPermissionRequestHandler((w,p,cb,d)=>cb(p==="clipboard-sanitized-write"||(p==="media"&&w===win?.webContents&&(d.mediaTypes||[]).every(x=>x==="video"))));if(process.platform!=="darwin")Menu.setApplicationMenu(null);abrir();app.on("activate",()=>{if(!win)abrir()})});

@@ -563,6 +563,29 @@ public class ImpresoraPlugin extends Plugin {
         });
     }
 
+    /** Dictado con el reconocedor de voz que trae el teléfono. La app no graba ni guarda audio. */
+    @PluginMethod
+    public void dictar(PluginCall call) {
+        Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "es-MX");
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, call.getString("titulo", "Di el producto"));
+        try {
+            startActivityForResult(call, i, "alDictar");
+        } catch (android.content.ActivityNotFoundException e) {
+            call.reject("Este teléfono no tiene dictado. Usa el micrófono de tu teclado.");
+        }
+    }
+
+    @ActivityCallback
+    private void alDictar(PluginCall call, ActivityResult r) {
+        if (call == null) return;
+        java.util.ArrayList<String> l = r.getData() == null ? null : r.getData().getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+        JSObject o = new JSObject();
+        o.put("texto", r.getResultCode() == Activity.RESULT_OK && l != null && !l.isEmpty() ? l.get(0) : "");
+        call.resolve(o);
+    }
+
     @PluginMethod
     public void guardar(PluginCall call) {
         String nombre = limpio(call.getString("nombre", "archivo.txt"));

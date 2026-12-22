@@ -31,7 +31,7 @@ jobs:
       - name: Precios y proveedores
         run: |
           pip install -q openpyxl
-          node pruebas/precios.js && node pruebas/investigar.mjs
+          node pruebas/precios.js && node pruebas/motor.js && node pruebas/investigar.mjs
           sudo bash pruebas/base.sh && python3 pruebas/catalogo.py
       - name: Centro de impresión
         run: python3 pruebas/centro.py

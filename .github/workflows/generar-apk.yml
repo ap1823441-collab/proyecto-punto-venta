@@ -1,10 +1,10 @@
-name: Generar APK PALOMINA POS
+name: Generar APK COBRIVO POS
 
 on:
   workflow_dispatch:
   push:
     branches: [main, "claude/**"]
-    paths: ["punto-venta/**", "palomina-pos.zip", ".github/workflows/generar-apk.yml"]
+    paths: ["punto-venta/**", "cobrivo-pos.zip", ".github/workflows/generar-apk.yml"]
 
 permissions:
   contents: read
@@ -25,12 +25,12 @@ jobs:
       - uses: actions/checkout@v4
       - id: codigo
         run: |
-          if [ -f palomina-pos.zip ]; then
-            unzip -tq palomina-pos.zip
-            rm -rf punto-venta && unzip -oq palomina-pos.zip && git rm -q --cached palomina-pos.zip && rm palomina-pos.zip
+          if [ -f cobrivo-pos.zip ]; then
+            unzip -tq cobrivo-pos.zip
+            rm -rf punto-venta && unzip -oq cobrivo-pos.zip && git rm -q --cached cobrivo-pos.zip && rm cobrivo-pos.zip
             if find punto-venta -iname '*.p12' -o -iname '*.jks' -o -iname 'LLAVE_*' | grep -q .; then echo "::error::El ZIP contiene una llave privada. No se publica."; exit 1; fi
             git add punto-venta
-            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Actualizar código de PALOMINA POS"
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Actualizar código de COBRIVO POS"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -85,13 +85,13 @@ jobs:
           T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           mkdir -p salida
           "$T/zipalign" -p -f 4 android-app/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/a.apk"
-          "$T/apksigner" sign --ks "$K" --ks-type PKCS12 --ks-pass env:CLAVE --out salida/PALOMINA-POS.apk "$RUNNER_TEMP/a.apk"
+          "$T/apksigner" sign --ks "$K" --ks-type PKCS12 --ks-pass env:CLAVE --out salida/COBRIVO-POS.apk "$RUNNER_TEMP/a.apk"
           rm -f "$K" salida/*.idsig
-          "$T/apksigner" verify --verbose --print-certs salida/PALOMINA-POS.apk
-          "$T/aapt2" dump badging salida/PALOMINA-POS.apk | grep -E '^(package|application-label:|minSdk|sdkVersion|targetSdk)'
-          (cd salida && sha256sum PALOMINA-POS.apk | tee PALOMINA-POS.apk.sha256)
+          "$T/apksigner" verify --verbose --print-certs salida/COBRIVO-POS.apk
+          "$T/aapt2" dump badging salida/COBRIVO-POS.apk | grep -E '^(package|application-label:|minSdk|sdkVersion|targetSdk)'
+          (cd salida && sha256sum COBRIVO-POS.apk | tee COBRIVO-POS.apk.sha256)
       - uses: actions/upload-artifact@v4
-        with: { name: PALOMINA-POS-APK, path: punto-venta/salida/, if-no-files-found: error, retention-days: 30 }
+        with: { name: COBRIVO-POS-APK, path: punto-venta/salida/, if-no-files-found: error, retention-days: 30 }
 
   probar:
     needs: [preparar, compilar]
@@ -101,7 +101,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { ref: "${{ needs.preparar.outputs.sha }}" }
       - uses: actions/download-artifact@v4
-        with: { name: PALOMINA-POS-APK, path: apk }
+        with: { name: COBRIVO-POS-APK, path: apk }
       - name: Activar aceleración del Android virtual
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -129,7 +129,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: |
-            bash punto-venta/pruebas/android.sh apk/PALOMINA-POS.apk
+            bash punto-venta/pruebas/android.sh apk/COBRIVO-POS.apk
             adb install -r /tmp/receptor.apk
             python3 punto-venta/pruebas/funciones_android.py
       - name: Registro de la impresora de prueba
@@ -150,7 +150,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
-        with: { name: PALOMINA-POS-APK, path: apk }
+        with: { name: COBRIVO-POS-APK, path: apk }
       - uses: actions/download-artifact@v4
         with: { name: prueba-android, path: prueba }
       - name: Publicar Release
@@ -158,5 +158,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           PREVIA=(); if [ "$(cat prueba/funciones.txt)" != si ]; then PREVIA=(--prerelease); echo "::warning::Alguna prueba de funciones falló. Se publica como versión previa."; fi
-          { echo "APK Release firmado de PALOMINA POS. Descarga PALOMINA-POS.apk en tu celular y ábrelo."; echo; cat prueba/resultado.md; echo; echo "SHA-256:"; cat apk/PALOMINA-POS.apk.sha256; } > notas.md
-          gh release create "${PREVIA[@]}" "android-v1.3.${{ github.run_number }}" apk/PALOMINA-POS.apk apk/PALOMINA-POS.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "${{ needs.preparar.outputs.sha }}" --title "PALOMINA POS Android 1.3.${{ github.run_number }}" --notes-file notas.md
+          { echo "APK Release firmado de COBRIVO POS. Descarga COBRIVO-POS.apk en tu celular y ábrelo."; echo; cat prueba/resultado.md; echo; echo "SHA-256:"; cat apk/COBRIVO-POS.apk.sha256; } > notas.md
+          gh release create "${PREVIA[@]}" "android-v1.4.${{ github.run_number }}" apk/COBRIVO-POS.apk apk/COBRIVO-POS.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "${{ needs.preparar.outputs.sha }}" --title "COBRIVO POS Android 1.4.${{ github.run_number }}" --notes-file notas.md

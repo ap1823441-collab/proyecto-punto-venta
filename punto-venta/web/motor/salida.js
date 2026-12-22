@@ -10,7 +10,7 @@ const Salida=(()=>{
   for(let i=0;i<N;i++){const c=await Hoja.dibujar(doc,i,o.dpi,{...o,lienzo:lz}),j=await imagen(c),k=4+i*3,q=`q ${W} 0 0 ${H} 0 0 cm /I Do Q`;
    obj(k,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${W} ${H}]/Resources<</XObject<</I ${k+1} 0 R>>>>/Contents ${k+2} 0 R>>`);
    obj(k+1,[`<</Type/XObject/Subtype/Image/Width ${c.width}/Height ${c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${j.length}>>stream\n`,j,"\nendstream"]);obj(k+2,`<</Length ${q.length}>>stream\n${q}\nendstream`)}
-  obj(2,`<</Type/Pages/Count ${N}/Kids[${Array.from({length:N},(_,i)=>`${4+i*3} 0 R`).join(" ")}]>>`);obj(1,"<</Type/Catalog/Pages 2 0 R>>");obj(3,`<</Title ${hex(o.titulo||"Documento")}/Producer(PALOMINA POS)>>`);
+  obj(2,`<</Type/Pages/Count ${N}/Kids[${Array.from({length:N},(_,i)=>`${4+i*3} 0 R`).join(" ")}]>>`);obj(1,"<</Type/Catalog/Pages 2 0 R>>");obj(3,`<</Title ${hex(o.titulo||"Documento")}/Producer(COBRIVO POS)>>`);
   const x=n,T=4+N*3;pon(`xref\n0 ${T}\n0000000000 65535 f \n`);for(let i=1;i<T;i++)pon(String(pos[i]).padStart(10,"0")+" 00000 n \n");pon(`trailer<</Size ${T}/Root 1 0 R/Info 3 0 R>>\nstartxref\n${x}\n%%EOF`);return juntar(P)}
 
  // Compresión por líneas que comparten PWG Raster y URF.

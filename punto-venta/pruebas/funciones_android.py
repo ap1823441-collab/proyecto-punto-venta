@@ -73,7 +73,7 @@ def abrir():
     t = time.time()
     while time.time() - t < 45:  # la primera pantalla de la app tiene que aparecer sola
         time.sleep(2)
-        if [n for n in ver() if n['pkg'] == P and ('PALOMINA' in n['txt'] or n['id'] in ('lu', 'ci-imprimir', 'nom'))]:
+        if [n for n in ver() if n['pkg'] == P and ('COBRIVO' in n['txt'] or 'PALOMINA' in n['txt'] or n['id'] in ('lu', 'ci-imprimir', 'nom'))]:
             if time.time() - t > 15: print(f'arranque lento: {time.time() - t:.0f} s')
             return
     subprocess.run(['bash', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'diagnostico.sh')])
@@ -178,7 +178,7 @@ def actualizar():
     tocar(menu=True, txt='Productos'); arriba()
     for i, t in [('pn', 'Goma'), ('pco', '2'), ('pp', '7'), ('ps', '9')]: escribir(i, t)
     tocar(id='gprod'); time.sleep(1); tocar(menu=True, txt='Vender'); arriba(); esperar(txt='Quedan 9'); tocar(txt='Goma', cls='Button'); tocar(id='cobrar'); esperar(txt='Venta guardada')
-    adb('shell', 'am', 'force-stop', P); s = adb('install', '-r', 'apk/PALOMINA-POS.apk')
+    adb('shell', 'am', 'force-stop', P); s = adb('install', '-r', 'apk/COBRIVO-POS.apk')
     if 'Success' not in s: raise RuntimeError('No se instaló encima: ' + s)
     abrir(); esperar(id='lu'); entrar(False); esperar(txt='Panel principal'); menu('Vender'); esperar(txt='Goma'); esperar(txt='Quedan 8'); foto('IMG2'); print(adb('shell', 'dumpsys', 'package', P).split('versionName=')[1][:12])
     adb('shell', 'am', 'force-stop', P); time.sleep(2); adb('shell', 'pm', 'clear', P); time.sleep(3); adb('logcat', '-c'); abrir()
@@ -193,10 +193,13 @@ def escaner():
     adb('shell', 'input', 'tap', str(b[0]['x']), str(b[0]['y'])); esperar(txt='Acerca el código', seg=30); time.sleep(2); foto('IMG7'); directo(id='dno'); esperar(id='cobrar')
 
 def precios():
-    menu('Precios'); escribir('pq', 'libreta'); adb('shell', 'input', 'keyevent', '66'); esperar(txt='Todas las palabras'); directo(exacto='Investigar'); esperar(txt='Busca en tiendas'); foto('IMG8')
-    directo(txt='Mercado Libre'); time.sleep(4); f = adb('shell', 'dumpsys', 'window').split('mCurrentFocus')[1][:120]
+    menu('PRICE'); directo(id='pivoz'); time.sleep(4); f = adb('shell', 'dumpsys', 'window').split('mCurrentFocus')[1][:120]
+    if P in f: print('voz:', esperar(txt='no tiene dictado', seg=8)['txt'])
+    else: print('voz: abrió el dictado de Android', f.strip()); adb('shell', 'input', 'keyevent', '4'); esperar(txt='No te escuché')
+    escribir('piq', 'libreta'); adb('shell', 'input', 'keyevent', '66'); esperar(txt='Todas las palabras'); foto('IMG8'); tocar(id='pibus'); esperar(txt='Conecta tu nube'); foto('IMG9'); arriba()
+    tocar(txt='Mercado Libre'); time.sleep(4); f = adb('shell', 'dumpsys', 'window').split('mCurrentFocus')[1][:120]
     if P in f: raise RuntimeError('El enlace de la tienda no abrió fuera de la app: ' + f)
-    adb('shell', 'am', 'force-stop', 'com.android.chrome'); abrir(); esperar(txt='Precios y proveedores'); arriba(); directo(exacto='Ver ficha'); directo(exacto='Calcular precio'); esperar(txt='Lo que te cuesta'); esperar(txt='Recomendado'); esperar(txt='$15.50')
+    adb('shell', 'am', 'force-stop', 'com.android.chrome'); abrir(); menu('Productos'); menu('PRICE'); arriba(); escribir('piq', 's'); esperar(txt='Ver ficha'); tocar(exacto='Ver ficha'); directo(exacto='Calcular precio'); esperar(txt='Lo que te cuesta'); esperar(txt='Recomendado'); esperar(txt='$15.50')
 
 def archivos():
     boton('ci-cerrar') ; esperar(txt='Impresión'); menu('Configuración'); directo(exacto='Datos y respaldo'); tocar(id='rest'); paquete_visible('documentsui'); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()

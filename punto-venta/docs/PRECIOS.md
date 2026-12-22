@@ -1,8 +1,8 @@
-# Precios y proveedores
+# COBRIVO PRICE
 
 ## Dónde se guarda
 
-Todo vive en la misma base de PALOMINA POS (IndexedDB en el equipo y, si hay nube, la tabla `registros` de Supabase). No hay una segunda base ni se copia el inventario. No hizo falta migrar datos.
+Todo vive en la misma base de COBRIVO POS (IndexedDB en el equipo y, si hay nube, la tabla `registros` de Supabase). No hay una segunda base ni se copia el inventario. No hizo falta migrar datos.
 
 | Tipo | Qué es | Se puede cambiar |
 |---|---|---|
@@ -16,9 +16,31 @@ Todo vive en la misma base de PALOMINA POS (IndexedDB en el equipo y, si hay nub
 
 En Supabase el servidor hace cumplir estas reglas. Para consultar con SQL hay tres vistas: `catalogo_maestro`, `cotizaciones` e `historial_precios`.
 
+## Módulos
+
+`web/price/`: `price-normalizer` (nombres, variantes, piezas y medidas), `price-catalog` (búsqueda y repetidos), `price-imports` (costo real e importación), `price-comparator` (precios, orden y precios raros), `price-history` (cambios y cuándo comprar), `provider-connectors` (tiendas y asistentes), `price-engine` (búsqueda simultánea) y `price-search` (pantalla). `web/precios.js` los reúne.
+
+## Búsqueda simultánea
+
+Todas las fuentes elegidas se consultan a la vez. Cada una tiene límite de tiempo y, si se puede, reintentos. Si una falla, las demás siguen y la falla queda en **Configuración > Datos y respaldo > Registro de errores**. La misma búsqueda se recuerda 12 horas para no gastar otra consulta.
+
+| Fuente | Necesita |
+|---|---|
+| Proveedores guardados | Nada. Funciona sin internet |
+| Google Shopping | Nube y `SERPAPI_KEY` |
+| Mayoristas en México e internacionales (IA) | Nube y `ANTHROPIC_API_KEY` |
+| Amazon, Alibaba y demás tiendas | Nada: abren la búsqueda y tú anotas el precio |
+
+## Cómo compara
+
+- Lee del nombre cuántas piezas trae («caja con 12», «docena») y cuánto mide (kilo, litro o metro). «100 hojas» o «24 colores» describen el producto, no son piezas.
+- Raya y cuadro, carta y oficio, colores, durezas y medidas distintas nunca se toman como el mismo producto.
+- Marca como raro lo que cuesta menos del 40 % o más del 250 % de lo normal. Eso y lo que parece otro producto llega desmarcado.
+- Un precio en dólares sin tipo de cambio no se convierte ni se compara.
+
 ## Cálculos
 
-- **Costo real** = (mercancía + envío + impuestos no recuperables + otros gastos + arancel, IVA de importación y aduana) ÷ piezas.
+- **Costo real** = (mercancía + envío + impuestos no recuperables + otros gastos + seguro, arancel, IVA de importación y aduana) ÷ piezas.
 - **Margen** = ganancia ÷ precio de venta. **Recargo** = ganancia ÷ costo.
 - **Mínimo** = costo ÷ (1 − margen mínimo). **Recomendado** = costo ÷ (1 − margen deseado). **Mayor margen** suma 10 puntos, sin pasar del precio más alto visto si es posible.
 - **Competitivo** = 3 % abajo de la mediana del mercado de los últimos 90 días, nunca menor que el mínimo ni mayor que el recomendado. Sin datos de mercado usa el punto medio y lo avisa.
@@ -36,8 +58,8 @@ En Supabase el servidor hace cumplir estas reglas. Para consultar con SQL hay tr
 Mercado Libre pide credenciales para buscar desde un sistema, y copiar páginas de tiendas con un robot puede ir contra sus condiciones. Por eso se usa un buscador con inteligencia artificial que corre en Supabase. Cada resultado debe tener un enlace que de verdad salió en la búsqueda.
 
 1. Instala `servidor/instalar.sql`.
-2. Publica la función `servidor/funciones/investigar` en Supabase.
-3. En **Edge Functions > Secrets** crea `ANTHROPIC_API_KEY`. La clave nunca va en la app ni en el repositorio.
-4. Opcional: `TOPE_DIARIO` (30 por negocio) y `MODELO`.
+2. Publica la función `servidor/funciones/investigar` en Supabase, con verificación de sesión activada.
+3. En **Edge Functions > Secrets** crea las que quieras usar: `SERPAPI_KEY` (Google Shopping), `ANTHROPIC_API_KEY` (IA y fotos) y `BANXICO_TOKEN` (dólar del día). Nunca van en la app ni en el repositorio.
+4. Opcional: `TOPE_DIARIO` (60 consultas por negocio) y `MODELO`.
 
 La búsqueda cuesta 10 dólares por cada 1 000 búsquedas más el uso del modelo. Cada investigación hace hasta 6.

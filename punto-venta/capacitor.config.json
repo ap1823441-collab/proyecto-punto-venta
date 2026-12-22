@@ -1,11 +1,11 @@
 {
   "appId": "mx.palomina.pos",
-  "appName": "PALOMINA POS",
+  "appName": "COBRIVO POS",
   "webDir": "web",
   "android": {
     "path": "android-app"
   },
-  "backgroundColor": "#070d1fff",
+  "backgroundColor": "#0b1220ff",
   "plugins": {
     "SystemBars": {
       "style": "DARK"
