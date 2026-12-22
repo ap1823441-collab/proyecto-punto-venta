@@ -20,7 +20,7 @@ jobs:
     outputs:
       firmado: ${{ steps.firma.outputs.firmado }}
     defaults:
-      run: { working-directory: punto-venta }
+      run: { working-directory: punto-venta, shell: bash }
     steps:
       - uses: actions/checkout@v4
       - name: Abrir el proyecto si se subió como ZIP
@@ -30,12 +30,21 @@ jobs:
         with: { node-version: 24 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
       - name: Instalar herramientas del proyecto
         run: npm install --no-audit --no-fund
       - name: Crear el proyecto Android
         run: bash android/preparar.sh ${{ github.run_number }}
       - name: Compilar
-        run: cd android-app && ./gradlew assembleRelease --no-daemon --stacktrace
+        run: |
+          cd android-app
+          # Los servidores de librerías a veces rechazan descargas por exceso de tráfico: se reintenta solo en ese caso.
+          for i in 1 2 3 4 5; do
+            if ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then exit 0; fi
+            grep -qE 'Too Many Requests|status code (429|50[0-9])|timed out|Connection reset' "$RUNNER_TEMP/gradle.log" || exit 1
+            echo "Descarga rechazada; intento $i. Esperando para reintentar."; sleep $((i * 40))
+          done
+          exit 1
       - name: Firmar y verificar
         id: firma
         env:
