@@ -195,6 +195,13 @@ def escaner():
 def archivos():
     boton('ci-cerrar') ; esperar(txt='Impresión'); menu('Configuración'); directo(exacto='Datos y respaldo'); tocar(id='rest'); paquete_visible('documentsui'); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()
 
+def barra():
+    """La hora y la batería deben leerse: fondo oscuro con íconos claros."""
+    from PIL import Image; import io
+    abrir(); im = Image.open(io.BytesIO(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)).convert('L')
+    z = sorted(im.crop((0, 10, im.width, 90)).getdata()); print('barra de estado: fondo', z[len(z) // 2], 'íconos', z[-20])
+    if z[len(z) // 2] > 60 or z[-20] < 180: raise RuntimeError('La barra de estado no se lee')
+
 def registro():
     """Falla solo por errores de la propia app; los del sistema se muestran para revisarlos."""
     uid = re.search(r'(?:userId|appId|uid)[=:](\d+)', adb('shell', 'dumpsys', 'package', P)).group(1)
@@ -214,7 +221,7 @@ def registro():
 if __name__ == '__main__' and 'unittest' not in sys.argv:
     adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0'); adb('shell', 'am', 'force-stop', P); time.sleep(2); adb('shell', 'pm', 'clear', P); time.sleep(3); adb('logcat', '-c'); abrir()
     for n, f in ([('Actualizar desde la versión 1.1.12 conserva los datos', actualizar)] if os.path.exists('anterior.apk') else []) + [('Crear administrador y entrar', lambda: entrar(True)), ('Alta de producto e inventario', producto), ('Venta descuenta inventario', venta),
-                 ('Los datos siguen tras cerrar la app', persistencia), ('Abrir caja, vender y cuadrar el efectivo', caja), ('Permiso y cámara del escáner', escaner), ('Impresión con la ventana de Android', imprimir), ('Archivo entregado a WhatsApp (receptor de prueba)', whatsapp), ('Impresión directa IPP por red', ipp), ('Impresión directa ESC/POS por red', termica), ('Abre el selector de archivos', archivos), ('Sin errores críticos en Logcat', registro)]: prueba(n, f)
+                 ('Los datos siguen tras cerrar la app', persistencia), ('Abrir caja, vender y cuadrar el efectivo', caja), ('Permiso y cámara del escáner', escaner), ('Impresión con la ventana de Android', imprimir), ('Archivo entregado a WhatsApp (receptor de prueba)', whatsapp), ('Impresión directa IPP por red', ipp), ('Impresión directa ESC/POS por red', termica), ('Abre el selector de archivos', archivos), ('La barra de estado se lee', barra), ('Sin errores críticos en Logcat', registro)]: prueba(n, f)
     bien = all(o for _, o, _ in res)
     open('prueba/resultado.md', 'w').write('Pruebas en Android 14 virtual:\n\n' + '\n'.join(f"- {'✅' if o else '❌'} {n}{': ' + d if d else ''}" for n, o, d in res) + '\n- ⚪ No se prueban aquí: papel real, Bluetooth, USB, WhatsApp real y Supabase.\n')
     open('prueba/funciones.txt', 'w').write('si' if bien else 'no')

@@ -109,7 +109,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Encender impresoras de prueba
         run: |
-          sudo apt-get update -qq && sudo apt-get install -yqq cups-ipp-utils > /dev/null
+          sudo apt-get update -qq && sudo apt-get install -yqq cups-ipp-utils python3-pil > /dev/null
           mkdir -p /tmp/cola
           nohup ippeveprinter -d /tmp/cola -k -p 8631 -r off -M Pruebas -m "IPP Everywhere" -f application/pdf,image/jpeg,image/pwg-raster "Impresora de prueba" > /tmp/ippeve.log 2>&1 &
           nohup python3 punto-venta/pruebas/termica.py > /tmp/termica.log 2>&1 &
