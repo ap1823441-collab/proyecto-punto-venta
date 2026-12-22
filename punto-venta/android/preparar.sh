@@ -19,6 +19,7 @@ s = s.replace('</manifest>', """
     <queries>
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />
+        <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
     </queries>
 </manifest>""")
 open(f, 'w').write(s)

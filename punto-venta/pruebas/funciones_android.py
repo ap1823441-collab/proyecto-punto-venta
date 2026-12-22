@@ -198,7 +198,7 @@ def precios():
     else: print('voz: abrió el dictado de Android', f.strip()); adb('shell', 'input', 'keyevent', '4'); esperar(txt='No te escuché')
     foco = lambda: adb('shell', 'dumpsys', 'window').split('mCurrentFocus')[1][:120]
     directo(exacto='Foto'); time.sleep(5); f = foco()
-    if P in f: raise RuntimeError('«Foto» no abrió la cámara: ' + f)
+    if P in f or 'picker' in f.lower(): raise RuntimeError('«Foto» no abrió la cámara: ' + f)
     print('foto: abrió', f.strip())
     for _ in range(4):
         if P in foco(): break
