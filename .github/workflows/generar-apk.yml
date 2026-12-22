@@ -2,57 +2,108 @@ name: Generar APK PALOMINA POS
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["punto-venta/**", "palomina-pos.zip", ".github/workflows/generar-apk.yml"]
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  android:
+  compilar:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      firmado: ${{ steps.firma.outputs.firmado }}
+    defaults:
+      run: { working-directory: punto-venta }
     steps:
-      - name: Descargar repositorio
-        uses: actions/checkout@v4
-
-      - name: Configurar Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Configurar Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Verificar y extraer proyecto Android
-        run: |
-          test -f PalominaPOS_Android_proyecto.zip || { echo "::error::Falta PalominaPOS_Android_proyecto.zip en la raíz del repositorio."; exit 1; }
-          unzip -oq PalominaPOS_Android_proyecto.zip
-          test -f PalominaPOS_Android/app/build.gradle
-          test -f PalominaPOS_Android/app/src/main/assets/index.html
-
-      - name: Compilar APK
-        run: gradle -p PalominaPOS_Android assembleRelease --no-daemon
-
-      - name: Firmar APK
+      - uses: actions/checkout@v4
+      - name: Abrir el proyecto si se subió como ZIP
+        working-directory: .
+        run: if [ ! -f punto-venta/package.json ]; then unzip -oq palomina-pos.zip; fi
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Instalar herramientas del proyecto
+        run: npm install --no-audit --no-fund
+      - name: Crear el proyecto Android
+        run: bash android/preparar.sh ${{ github.run_number }}
+      - name: Compilar
+        run: cd android-app && ./gradlew assembleRelease --no-daemon --stacktrace
+      - name: Firmar y verificar
+        id: firma
         env:
-          LLAVE_ANDROID: ${{ secrets.LLAVE_ANDROID }}
+          LLAVE: ${{ secrets.LLAVE_ANDROID }}
+          CLAVE: puntodeventa
         run: |
-          if [ -z "$LLAVE_ANDROID" ]; then
-            echo "::error::Falta el secreto LLAVE_ANDROID en Settings > Secrets and variables > Actions."
-            exit 1
+          set -euo pipefail
+          K="$RUNNER_TEMP/llave.p12"
+          if [ -n "$LLAVE" ]; then
+            printf %s "$LLAVE" | tr -d ' \\r\\n' | base64 -d > "$K"
+            keytool -list -keystore "$K" -storetype PKCS12 -storepass "$CLAVE" > /dev/null || { echo "::error::LLAVE_ANDROID está incompleta o no es la correcta. Cópiala de nuevo completa."; exit 1; }
+            echo "firmado=si" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Falta el secreto LLAVE_ANDROID. Se usa una llave temporal solo para probar; no se publica Release."
+            keytool -genkeypair -keystore "$K" -storetype PKCS12 -storepass "$CLAVE" -alias prueba -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Prueba"
+            echo "firmado=no" >> "$GITHUB_OUTPUT"
           fi
-          echo "$LLAVE_ANDROID" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/llave.p12"
-          APK_UNSIGNED="PalominaPOS_Android/app/build/outputs/apk/release/app-release-unsigned.apk"
-          test -f "$APK_UNSIGNED"
-          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           mkdir -p salida
-          "$BUILD_TOOLS/zipalign" -p -f 4 "$APK_UNSIGNED" "$RUNNER_TEMP/palomina-aligned.apk"
-          "$BUILD_TOOLS/apksigner" sign --ks "$RUNNER_TEMP/llave.p12" --ks-type PKCS12 --ks-pass pass:puntodeventa --out salida/PALOMINA-POS.apk "$RUNNER_TEMP/palomina-aligned.apk"
-          "$BUILD_TOOLS/apksigner" verify salida/PALOMINA-POS.apk
+          "$T/zipalign" -p -f 4 android-app/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/a.apk"
+          "$T/apksigner" sign --ks "$K" --ks-type PKCS12 --ks-pass env:CLAVE --out salida/PALOMINA-POS.apk "$RUNNER_TEMP/a.apk"
+          rm -f "$K" salida/*.idsig
+          "$T/apksigner" verify --verbose --print-certs salida/PALOMINA-POS.apk
+          "$T/aapt2" dump badging salida/PALOMINA-POS.apk | grep -E '^(package|application-label:|minSdk|sdkVersion|targetSdk)'
+          (cd salida && sha256sum PALOMINA-POS.apk | tee PALOMINA-POS.apk.sha256)
+      - uses: actions/upload-artifact@v4
+        with: { name: PALOMINA-POS-APK, path: punto-venta/salida/, if-no-files-found: error, retention-days: 30 }
 
-      - name: Publicar APK en GitHub Release
+  probar:
+    needs: compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Abrir el proyecto si se subió como ZIP
+        working-directory: .
+        run: if [ ! -f punto-venta/package.json ]; then unzip -oq palomina-pos.zip; fi
+      - uses: actions/download-artifact@v4
+        with: { name: PALOMINA-POS-APK, path: apk }
+      - name: Activar aceleración del Android virtual
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Instalar y abrir en un Android virtual
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash punto-venta/pruebas/android.sh apk/PALOMINA-POS.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: prueba-android, path: prueba/, if-no-files-found: ignore }
+
+  publicar:
+    needs: [compilar, probar]
+    if: needs.compilar.outputs.firmado == 'si'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: PALOMINA-POS-APK, path: apk }
+      - name: Publicar Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "android-v1.0.${{ github.run_number }}" salida/PALOMINA-POS.apk --repo "$GITHUB_REPOSITORY" --title "PALOMINA POS Android v1.0.${{ github.run_number }}" --notes "APK firmado de PALOMINA POS para Android."
+          gh release create "android-v1.0.${{ github.run_number }}" apk/PALOMINA-POS.apk apk/PALOMINA-POS.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "PALOMINA POS Android 1.0.${{ github.run_number }}" --notes "APK firmado. Se instaló y abrió en un Android 14 virtual antes de publicarse. Descarga PALOMINA-POS.apk en tu celular y ábrelo."
