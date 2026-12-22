@@ -45,7 +45,7 @@ jobs:
           set -euo pipefail
           K="$RUNNER_TEMP/llave.p12"
           if [ -n "$LLAVE" ]; then
-            printf %s "$LLAVE" | tr -d ' \r\n' | base64 -d > "$K"
+            printf %s "$LLAVE" | base64 -di > "$K"
             keytool -list -keystore "$K" -storetype PKCS12 -storepass "$CLAVE" > /dev/null || { echo "::error::LLAVE_ANDROID está incompleta o no es la correcta. Cópiala de nuevo completa."; exit 1; }
             echo "firmado=si" >> "$GITHUB_OUTPUT"
           else
@@ -88,7 +88,12 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: bash punto-venta/pruebas/android.sh apk/PALOMINA-POS.apk
+          script: |
+            bash punto-venta/pruebas/android.sh apk/PALOMINA-POS.apk
+            python3 punto-venta/pruebas/funciones_android.py
+      - name: Resumen
+        if: always()
+        run: if [ -f prueba/resultado.md ]; then cat prueba/resultado.md >> "$GITHUB_STEP_SUMMARY"; cat prueba/resultado.md; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: prueba-android, path: prueba/, if-no-files-found: ignore }
@@ -102,8 +107,12 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { name: PALOMINA-POS-APK, path: apk }
+      - uses: actions/download-artifact@v4
+        with: { name: prueba-android, path: prueba }
       - name: Publicar Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "android-v1.0.${{ github.run_number }}" apk/PALOMINA-POS.apk apk/PALOMINA-POS.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "PALOMINA POS Android 1.0.${{ github.run_number }}" --notes "APK firmado. Se instaló y abrió en un Android 14 virtual antes de publicarse. Descarga PALOMINA-POS.apk en tu celular y ábrelo."
+          PREVIA=(); if [ "$(cat prueba/funciones.txt)" != si ]; then PREVIA=(--prerelease); echo "::warning::Alguna prueba de funciones falló. Se publica como versión previa."; fi
+          { echo "APK Release firmado de PALOMINA POS. Descarga PALOMINA-POS.apk en tu celular y ábrelo."; echo; cat prueba/resultado.md; echo; echo "SHA-256:"; cat apk/PALOMINA-POS.apk.sha256; } > notas.md
+          gh release create "${PREVIA[@]}" "android-v1.0.${{ github.run_number }}" apk/PALOMINA-POS.apk apk/PALOMINA-POS.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "PALOMINA POS Android 1.0.${{ github.run_number }}" --notes-file notas.md
