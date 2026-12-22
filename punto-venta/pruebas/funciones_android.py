@@ -101,8 +101,15 @@ def venta():
 def persistencia():
     adb('shell', 'am', 'force-stop', P); abrir(); esperar(id='lu'); entrar(False); esperar(txt='Quedan 4')
 
+def vertical():
+    """La hoja de la vista previa del sistema debe quedar parada, no acostada."""
+    h = [n for n in ver() if n['id'] in ('page_content', 'preview_page', 'content') and n['w'] > 200 and n['h'] > 200]
+    print('hojas de la vista previa:', [(n['id'], n['w'], n['h']) for n in h])
+    p = [n for n in h if n['id'] == 'page_content']
+    if p and p[0]['w'] > p[0]['h']: raise RuntimeError('El ticket sale acostado')
+
 def imprimir():
-    menu('Imprimir'); tocar(id='ibtn'); paquete_visible('printspooler'); time.sleep(4); foto('IMG9'); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()
+    menu('Imprimir'); tocar(id='ibtn'); paquete_visible('printspooler'); time.sleep(4); foto('IMG9'); vertical(); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()
 
 def archivos():
     menu('Finanzas'); tocar(id='rest'); paquete_visible('documentsui'); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()

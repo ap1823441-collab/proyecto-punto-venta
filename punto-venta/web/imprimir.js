@@ -59,7 +59,7 @@ ${$("icol").value?"":"body{filter:grayscale(1)}"}</style></head><body>${cuerpo(d
    if(A||E){V.textContent="📄 "+pdf.nombre+(E?". Toca «Ver en PDF» para revisarlo.":". Lo verás completo al tocar «Imprimir».")}else{const f=document.createElement("iframe");f.className="pdf";f.src=pdf.url;V.append(f)}return}
   const rollo=!h,caja=document.createElement("div"),f=document.createElement("iframe");caja.className="hoja";f.setAttribute("sandbox","allow-same-origin allow-modals");f.title="Vista previa";caja.append(f);V.append(caja);
   const k=96/25.4,cargar=x=>new Promise(r=>{f.onload=r;f.srcdoc=x});let html=pagina(w,h,rollo,d);f.style.width=w*k+"px";f.style.height="10px";await cargar(html);if(t!==turno)return;
-  const alto=f.contentDocument.documentElement.scrollHeight/k;if(rollo){h=Math.max(40,Math.ceil(alto)+4);html=pagina(w,h,true,d);await cargar(html);if(t!==turno)return}
+  const alto=f.contentDocument.documentElement.scrollHeight/k;if(rollo){h=Math.max(A?w+1:40,Math.ceil(alto)+4);html=pagina(w,h,true,d);await cargar(html);if(t!==turno)return}
   const ver=Math.max(h,alto),esc_=Math.min(1.4,(V.clientWidth-28)/(w*k)||1);f.style.height=ver*k+"px";f.style.transform=`scale(${esc_})`;caja.style.width=w*k*esc_+"px";caja.style.height=ver*k*esc_+"px";
   if(!rollo&&d!=="foto"&&alto>h+1)caja.style.backgroundImage="none";
   trabajo={html,w,h};$("ibtn").disabled=(d==="foto"&&!foto)||((d==="ticket"||d==="nota")&&!D[val("io1")])}
