@@ -114,7 +114,7 @@ def boton(id):
     n = esperar(id=id); adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); time.sleep(1)
 
 def centro():
-    if not [n for n in ver() if n['id'] == 'ci-imprimir']: menu('Imprimir'); esperar(id='ci-imprimir')
+    if not [n for n in ver() if n['id'] == 'ci-imprimir']: tocar(menu=True, txt='Imprimir'); esperar(id='ci-imprimir')
 
 def atras_a_app():
     for _ in range(4):
@@ -123,7 +123,8 @@ def atras_a_app():
     abrir()
 
 def imprimir():
-    centro(); foto('IMG4'); boton('ci-imprimir'); paquete_visible('printspooler'); time.sleep(4); foto('IMG9')
+    centro(); adb('shell', 'input', 'swipe', str(ANCHO // 2), str(int(ALTO * .2)), str(ANCHO // 2), str(int(ALTO * .35)), '300'); time.sleep(1)  # deslizar no debe mover el contenido
+    foto('IMG4'); boton('ci-imprimir'); paquete_visible('printspooler'); time.sleep(4); foto('IMG9')
     h = [n for n in ver() if n['id'] == 'page_content']
     if h and h[0]['w'] > h[0]['h']: raise RuntimeError('El ticket sale acostado')
     atras_a_app()
