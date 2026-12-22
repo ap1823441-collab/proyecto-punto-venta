@@ -1,0 +1,58 @@
+name: Generar APK PALOMINA POS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Verificar y extraer proyecto Android
+        run: |
+          test -f PalominaPOS_Android_proyecto.zip || { echo "::error::Falta PalominaPOS_Android_proyecto.zip en la raíz del repositorio."; exit 1; }
+          unzip -oq PalominaPOS_Android_proyecto.zip
+          test -f PalominaPOS_Android/app/build.gradle
+          test -f PalominaPOS_Android/app/src/main/assets/index.html
+
+      - name: Compilar APK
+        run: gradle -p PalominaPOS_Android assembleRelease --no-daemon
+
+      - name: Firmar APK
+        env:
+          LLAVE_ANDROID: ${{ secrets.LLAVE_ANDROID }}
+        run: |
+          if [ -z "$LLAVE_ANDROID" ]; then
+            echo "::error::Falta el secreto LLAVE_ANDROID en Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          echo "$LLAVE_ANDROID" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/llave.p12"
+          APK_UNSIGNED="PalominaPOS_Android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -f "$APK_UNSIGNED"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          mkdir -p salida
+          "$BUILD_TOOLS/zipalign" -p -f 4 "$APK_UNSIGNED" "$RUNNER_TEMP/palomina-aligned.apk"
+          "$BUILD_TOOLS/apksigner" sign --ks "$RUNNER_TEMP/llave.p12" --ks-type PKCS12 --ks-pass pass:puntodeventa --out salida/PALOMINA-POS.apk "$RUNNER_TEMP/palomina-aligned.apk"
+          "$BUILD_TOOLS/apksigner" verify salida/PALOMINA-POS.apk
+
+      - name: Publicar APK en GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "android-v1.0.${{ github.run_number }}" salida/PALOMINA-POS.apk --repo "$GITHUB_REPOSITORY" --title "PALOMINA POS Android v1.0.${{ github.run_number }}" --notes "APK firmado de PALOMINA POS para Android."
