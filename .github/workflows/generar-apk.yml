@@ -14,7 +14,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Si el código llegó como ZIP, lo deja como carpeta normal en el repositorio.
+  preparar:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.codigo.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: codigo
+        run: |
+          if [ -f palomina-pos.zip ]; then
+            unzip -tq palomina-pos.zip
+            rm -rf punto-venta && unzip -oq palomina-pos.zip && git rm -q --cached palomina-pos.zip && rm palomina-pos.zip
+            if find punto-venta -iname '*.p12' -o -iname '*.jks' -o -iname 'LLAVE_*' | grep -q .; then echo "::error::El ZIP contiene una llave privada. No se publica."; exit 1; fi
+            git add punto-venta
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Actualizar código de PALOMINA POS"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   compilar:
+    needs: preparar
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -23,9 +45,7 @@ jobs:
       run: { working-directory: punto-venta, shell: bash }
     steps:
       - uses: actions/checkout@v4
-      - name: Abrir el proyecto si se subió como ZIP
-        working-directory: .
-        run: if [ ! -f punto-venta/package.json ]; then unzip -oq palomina-pos.zip; fi
+        with: { ref: "${{ needs.preparar.outputs.sha }}" }
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - uses: actions/setup-java@v4
@@ -74,14 +94,12 @@ jobs:
         with: { name: PALOMINA-POS-APK, path: punto-venta/salida/, if-no-files-found: error, retention-days: 30 }
 
   probar:
-    needs: compilar
+    needs: [preparar, compilar]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: Abrir el proyecto si se subió como ZIP
-        working-directory: .
-        run: if [ ! -f punto-venta/package.json ]; then unzip -oq palomina-pos.zip; fi
+        with: { ref: "${{ needs.preparar.outputs.sha }}" }
       - uses: actions/download-artifact@v4
         with: { name: PALOMINA-POS-APK, path: apk }
       - name: Activar aceleración del Android virtual
@@ -89,7 +107,17 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Encender impresoras de prueba
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -yqq cups-ipp-utils > /dev/null
+          mkdir -p /tmp/cola
+          nohup ippeveprinter -d /tmp/cola -k -p 8631 -r off -M Pruebas -m "IPP Everywhere" -f application/pdf,image/jpeg,image/pwg-raster "Impresora de prueba" > /tmp/ippeve.log 2>&1 &
+          nohup python3 punto-venta/pruebas/termica.py > /tmp/termica.log 2>&1 &
+          sleep 3; cat /tmp/ippeve.log; ss -ltn | grep -E '8631|9100'
+      - name: Armar el receptor que ocupa el lugar de WhatsApp en la prueba
+        run: bash punto-venta/pruebas/receptor/armar.sh
       - name: Instalar y abrir en un Android virtual
+        env: { IPP: "10.0.2.2:8631", COLA: /tmp/cola }
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -99,7 +127,11 @@ jobs:
           disable-animations: true
           script: |
             bash punto-venta/pruebas/android.sh apk/PALOMINA-POS.apk
+            adb install -r /tmp/receptor.apk
             python3 punto-venta/pruebas/funciones_android.py
+      - name: Registro de la impresora de prueba
+        if: always()
+        run: tail -c 3000 /tmp/ippeve.log || true
       - name: Resumen
         if: always()
         run: if [ -f prueba/resultado.md ]; then cat prueba/resultado.md >> "$GITHUB_STEP_SUMMARY"; cat prueba/resultado.md; fi
@@ -108,7 +140,7 @@ jobs:
         with: { name: prueba-android, path: prueba/, if-no-files-found: ignore }
 
   publicar:
-    needs: [compilar, probar]
+    needs: [preparar, compilar, probar]
     if: needs.compilar.outputs.firmado == 'si'
     runs-on: ubuntu-latest
     permissions:
@@ -124,4 +156,4 @@ jobs:
         run: |
           PREVIA=(); if [ "$(cat prueba/funciones.txt)" != si ]; then PREVIA=(--prerelease); echo "::warning::Alguna prueba de funciones falló. Se publica como versión previa."; fi
           { echo "APK Release firmado de PALOMINA POS. Descarga PALOMINA-POS.apk en tu celular y ábrelo."; echo; cat prueba/resultado.md; echo; echo "SHA-256:"; cat apk/PALOMINA-POS.apk.sha256; } > notas.md
-          gh release create "${PREVIA[@]}" "android-v1.0.${{ github.run_number }}" apk/PALOMINA-POS.apk apk/PALOMINA-POS.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "PALOMINA POS Android 1.0.${{ github.run_number }}" --notes-file notas.md
+          gh release create "${PREVIA[@]}" "android-v1.1.${{ github.run_number }}" apk/PALOMINA-POS.apk apk/PALOMINA-POS.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "${{ needs.preparar.outputs.sha }}" --title "PALOMINA POS Android 1.1.${{ github.run_number }}" --notes-file notas.md

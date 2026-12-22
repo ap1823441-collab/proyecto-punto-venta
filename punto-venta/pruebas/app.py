@@ -54,18 +54,8 @@ try:
     # espera
     B.click('#res button:has-text("Forro")');B.click('#espera');B.click('#res button:has-text("Lapiz")');B.click('[data-esp="0"]')
     ok('tickets en espera se intercambian','Forro' in B.inner_text('#carrito') and B.locator('[data-esp]').count()==1);B.click('#vaciar')
-    # imprimir
-    def hoja(g):g.wait_for_timeout(500);return g.frame_locator('#visor iframe').locator('body').inner_text()
-    A.click('[data-t=impr]');A.select_option('#idoc','ticket');ok('vista previa ticket','La Estrella' in hoja(A) and 'Total' in hoja(A));A.screenshot(path='/tmp/s2.png')
-    A.select_option('#idoc','etiquetas');A.fill('#io2','4');A.press('#io2','Tab');ok('etiquetas',hoja(A).count('$')==12);A.screenshot(path='/tmp/s3.png')
-    A.select_option('#idoc','foto');A.set_input_files('#iof','/tmp/s0.png');A.wait_for_timeout(300);A.select_option('#io1','inf');A.fill('#io2','8');A.press('#io2','Tab');A.wait_for_timeout(500);ok('fotos infantiles',A.frame_locator('#visor iframe').locator('img').count()==8);A.screenshot(path='/tmp/s4.png')
-    A.select_option('#idoc','cartel');A.fill('#io2','Cuadernos profesionales');A.fill('#io3','$22');A.press('#io3','Tab');A.select_option('#ipap','oficio');hoja(A)
-    # medidas reales: genera el PDF como lo hace el programa de computadora
-    import re
-    for pap,mm in [('carta',(216,279)),('oficio',(216,340)),('a4',(210,297))]:
-        A.select_option('#idoc','inventario');A.select_option('#ipap',pap);hoja(A);h=A.evaluate("document.querySelector('#visor iframe').srcdoc");q=ca.new_page();q.set_content(h);d=q.pdf(prefer_css_page_size=True);q.close()
-        m=[float(x)*25.4/72 for x in re.search(rb'MediaBox ?\[ ?0 0 ([\d.]+) ([\d.]+)',d).groups()];ok(f'PDF {pap} mide {m[0]:.0f}x{m[1]:.0f} mm',abs(m[0]-mm[0])<1 and abs(m[1]-mm[1])<1)
-    B.click('[data-t=impr]');B.wait_for_timeout(500);ok('cajero no ve reporte del dia',B.locator('#idoc option[value=corte]').count()==0);B.screenshot(path='/tmp/s5.png')
+    B.click('[data-t=impr]');B.wait_for_timeout(500);ok('cajero no ve reportes de finanzas',B.locator('.ci-docs [data-v=finanzas], .ci-docs [data-v=corte]').count()==0 and B.locator('.ci-docs [data-v=ticket]').count()==1);B.click('.ci-tit [data-a=cerrar]')
+    B.evaluate("put(uid('l'),{t:'l',n:'Luis',tel:'5512345678'})");ok('telefono de cliente llega al otro equipo',hasta(lambda:A.evaluate("all('l').length")==1))
     # segundo negocio separado
     A.click('#xcambiar');A.click('text=+ Crear otro negocio');A.fill('#xn1','Abarrotes');A.fill('#xn2','Ana');A.click('#xcrear');A.wait_for_selector('#salir')
     ok('segundo negocio empieza vacio',A.evaluate("all('p').length")==0 and A.inner_text('#nom')=='Abarrotes')

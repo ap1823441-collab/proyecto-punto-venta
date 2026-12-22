@@ -1,0 +1,48 @@
+name: Generar programas de computadora
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Generar APK PALOMINA POS"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  computadora:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { so: windows-latest, orden: windows, archivo: "punto-venta/salida/*.exe" }
+          - { so: macos-latest, orden: mac, archivo: "punto-venta/salida/*.dmg" }
+    runs-on: ${{ matrix.so }}
+    timeout-minutes: 40
+    defaults:
+      run: { shell: bash, working-directory: punto-venta }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm install --no-audit --no-fund
+      - name: Probar el programa en ${{ matrix.orden }}
+        run: npx electron pruebas/escritorio.js
+      - name: Crear el instalador
+        run: npm run ${{ matrix.orden }}
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+      - uses: actions/upload-artifact@v4
+        with: { name: "PALOMINA-POS-${{ matrix.orden }}", path: "${{ matrix.archivo }}", if-no-files-found: error }
+  publicar:
+    needs: computadora
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: listo, merge-multiple: true }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          (cd listo && sha256sum * | tee SHA256.txt)
+          gh release create "computadora-v1.1.${{ github.run_number }}" listo/* --repo "$GITHUB_REPOSITORY" --latest=false --title "PALOMINA POS para Windows y Mac 1.1.${{ github.run_number }}" --notes "Instaladores sin firma comercial: Windows y Mac mostrarán un aviso la primera vez. No se han probado con impresoras físicas."

@@ -26,5 +26,9 @@ Guarda la llave en un lugar seguro y nunca la subas como archivo: sin ella no po
 - El plan gratis de Supabase no hace respaldos y se pausa tras una semana sin uso. Descarga tu respaldo a diario.
 - Los cajeros reciben el costo de los productos en su equipo, aunque no se les muestre.
 
+## Más información
+- [Centro de impresión](docs/IMPRESION.md)
+- [WhatsApp](docs/WHATSAPP.md)
+
 ## Pruebas (para programadores)
-`bash pruebas/base.sh && python3 pruebas/servidor.py && python3 pruebas/app.py && python3 pruebas/impresora.py`
+`bash pruebas/base.sh && python3 pruebas/servidor.py && python3 pruebas/app.py && python3 pruebas/centro.py && python3 pruebas/impresoras.py`

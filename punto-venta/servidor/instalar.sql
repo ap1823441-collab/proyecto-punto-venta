@@ -159,6 +159,7 @@ begin
       d := d || jsonb_build_object('s', case when vivo then coalesce((r.datos->>'s')::numeric,0) else 0 end);
     elsif t = 'g' then if not public.pv_puede(yo,'gas') then return 'Sin permiso para gastos'; end if;
     elsif t = 'c' then if not public.pv_puede(yo,'fin') then return 'Sin permiso para corte de caja'; end if;
+    elsif t = 'l' then null; -- directorio de clientes: lo usan todos
     elsif t in ('k','m','n') then if yo.rol <> 'admin' then return 'Solo el administrador puede hacer eso'; end if;
     else return 'Registro no válido'; end if;
 
@@ -179,7 +180,7 @@ begin
   elsif k = 'del' then
     if not vivo then return null; end if;
     if not (case t when 'v' then public.pv_puede(yo,'fin') when 'c' then public.pv_puede(yo,'fin')
-      when 'p' then public.pv_puede(yo,'inv') when 'g' then public.pv_puede(yo,'gas') else yo.rol = 'admin' end)
+      when 'p' then public.pv_puede(yo,'inv') when 'g' then public.pv_puede(yo,'gas') when 'l' then true else yo.rol = 'admin' end)
       then return 'Sin permiso para borrar'; end if;
     d := r.datos;
   else return 'Operación desconocida'; end if;

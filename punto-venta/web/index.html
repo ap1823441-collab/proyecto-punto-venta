@@ -2,8 +2,9 @@
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PALOMINA POS</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'self' blob: data:; connect-src 'self' https: http://127.0.0.1:* http://localhost:*">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' blob:; font-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'self' blob: data:; connect-src 'self' https: http://127.0.0.1:* http://localhost:*">
 <link rel="stylesheet" href="extra.css">
+<link rel="stylesheet" href="centro.css">
 <style>
 :root{--bg:#eef3fa;--card:#fff;--ink:#14213d;--mut:#5a6785;--line:#cbd8ec;--blue:#2345c8;--hi:#ffe45c;--red:#b3261e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1526;--card:#18203a;--ink:#eaf0ff;--mut:#a7b3d1;--line:#303c60;--blue:#8aa2ff;--hi:#6b5b00;--red:#ff8a80;color-scheme:dark}}
@@ -65,31 +66,23 @@ summary.sec{cursor:pointer;color:var(--blue);font-weight:600;padding:12px 0}
 <section id="inv"><p>📦 Aquí das de alta lo que vendes y revisas cuánto te queda.</p>
 <div class="box"><h2 id="ptit">Nuevo producto</h2><div class="f"><label>Nombre<input id="pn"></label><label>Código<input id="pc"></label><label>Te cuesta<input id="pco" type="number" min="0" step="0.01"></label><label>Ganancia sobre costo (%)<input id="pg" type="number" min="0"></label><label>Lo vendes en<input id="pp" type="number" min="0" step="0.01"></label><label>Promoción<select id="pro"><option value="">Sin promoción</option><option value="3x2">3x2</option><option value="mitad">Segunda pieza al 50%</option></select></label><label>Promoción desde<input id="pini" type="date"></label><label>Promoción hasta<input id="pfin" type="date"></label><label>Sugerir junto con (nombres separados por coma)<input id="psug" placeholder="Forro, Etiquetas"></label><label>Categoría<input id="pcat" placeholder="Cuadernos"></label><label>Existencias<input id="ps" type="number" min="0"></label><label>Avisar si quedan<input id="pm" type="number" min="0" value="3"></label><label>Precio mayoreo<input id="pmay" type="number" min="0" step="0.01"></label><label>Mayoreo desde (piezas)<input id="pmq" type="number" min="0"></label><label>Tipo<select id="pt"><option value="">Artículo</option><option value="1">Servicio (copias, engargolado…)</option></select></label></div>
 <p><button class="go" id="gprod">Guardar producto</button> <button id="limpiar">Limpiar</button></p></div>
-<div class="box"><h2>Cargar desde Excel</h2><small>Copia y pega columnas en este orden: nombre, costo, precio, existencias, código.</small><textarea id="imp" rows="4" style="width:100%;font:inherit"></textarea><button id="gimp">Cargar productos</button> <small id="imsg"></small></div><div class="box" id="lprod"></div><div class="box"><h2>Lista de surtido</h2><div id="surt"></div></div><div class="box"><h2>Mis paquetes</h2><div id="lpaq"></div></div></section>
+<div class="box"><h2>Cargar desde Excel</h2><small>Copia y pega columnas en este orden: nombre, costo, precio, existencias, código.</small><textarea id="imp" rows="4" style="width:100%;font:inherit"></textarea><button id="gimp">Cargar productos</button> <small id="imsg"></small></div><div class="box"><h2>Imprimir o enviar</h2><button data-ci="etiquetas">🏷️ Etiquetas</button> <button data-ci="precios">Lista de precios</button> <button data-ci="inventario">Inventario</button> <button data-ci="surtido">Surtido</button></div><div class="box" id="lprod"></div><div class="box"><h2>Lista de surtido</h2><div id="surt"></div></div><div class="box"><h2>Mis paquetes</h2><div id="lpaq"></div></div></section>
 
 <section id="gas"><p>💸 Aquí anotas el dinero que sale: mercancía, renta, luz o sueldos.</p>
 <div class="box"><h2>Compra a proveedor</h2><div class="f"><label>Producto<select id="xp" style="width:100%"></select></label><label>Piezas que llegaron<input id="xq" type="number" min="1"></label><label>Total pagado<input id="xt" type="number" min="0" step="0.01"></label><label>Proveedor<input id="xn"></label></div><p><button class="go" id="gcom">Registrar compra</button> <small id="xmsg">Si pagaste con dinero de la caja, anótalo en el corte como sacado.</small></p></div>
 <div class="box"><h2>Anotar gasto</h2><div class="f"><label>Concepto<input id="gc"></label><label>Monto<input id="gm" type="number" min="0" step="0.01"></label><label>Tipo<select id="gt"><option>Renta</option><option>Luz e internet</option><option>Sueldos</option><option>Otro gasto</option><option>Compra de mercancía</option></select></label></div><p><button class="go" id="ggas">Guardar gasto</button></p></div>
-<div class="box" id="lgas"></div></section>
+<div class="box"><button data-ci="gastos">🖨️ Reporte de gastos: imprimir o enviar</button></div><div class="box" id="lgas"></div></section>
 
 <section id="fin"><p>📊 Aquí ves cuánto ganaste, quién te debe y cierras la caja.</p>
 <nav><select id="per"><option value="1">Hoy</option><option value="7">Últimos 7 días</option><option value="30" selected>Últimos 30 días</option><option value="0">Todo</option></select><button id="csv" hidden>Descargar para Excel</button></nav>
 <div class="box"><h2>Me deben</h2><div id="deu"></div><div class="f"><label>Cuenta<select id="asel" style="width:100%"></select></label><label>Abono<input id="am" type="number" min="0"></label><label>Forma<select id="af"><option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option></select></label></div><p><button class="go" id="gab">Guardar abono</button></p></div>
 <div class="box"><h2>Corte de caja</h2><div class="f"><label>Fondo inicial<input id="cf" type="number" min="0"></label><label>Sacado de la caja<input id="cr" type="number" min="0"></label><label>Efectivo que contaste<input id="cc" type="number" min="0"></label></div><p id="cesp"></p><button class="go" id="gcorte">Cerrar caja</button><div id="lcor"></div></div>
-<div class="box" id="bal"></div><div class="box" id="wres"></div><div class="box" id="comp"></div><div class="box" id="tips"></div><div class="box" id="frec"></div><div class="box" id="hist"></div>
+<div class="box"><h2>Reportes: imprimir o enviar</h2><button data-ci="finanzas">📊 Finanzas</button> <button data-ci="corte">Reporte del día</button> <button data-ci="cliente">Estado de cuenta</button></div><div class="box" id="bal"></div><div class="box" id="wres"></div><div class="box" id="comp"></div><div class="box" id="tips"></div><div class="box" id="frec"></div><div class="box" id="hist"></div>
 <div class="box"><h2>Respaldo</h2><p><button id="resp" hidden>Descargar respaldo</button></p><label>Recuperar desde un respaldo<input id="rest" type="file" accept=".json"></label><small id="rmsg"></small></div></section>
 <section id="cajas"><p>👥 Aquí agregas empleados y decides qué puede hacer cada uno.</p><div class="box"><details><summary class="abrir">➕ Crear usuario o administrador</summary><div class="f"><label>Nombre<input id="un" autocomplete="off" maxlength="40"></label><label id="uml" hidden>Correo<input id="um" type="email" autocomplete="off"></label><label id="ucl"><span id="uct">Contraseña</span><input id="uc" type="password"></label><label>Permiso<select id="ur"><option value="cajero">Usuario (cajero, solo vende)</option><option value="admin">Administrador</option></select></label></div><p><button class="go" id="gusr">Guardar usuario</button> <button id="ginv" hidden>Invitar con código</button> <small id="umsg" role="status"></small></p><div id="invita"></div></details><div id="lusr"></div></div><div id="lcajas"></div><div class="box" id="otro" hidden><h2>📲 Conectar otro equipo tuyo</h2><p><small>Abre la app en el otro equipo, toca «Tengo un código», pega este código y entra con tu mismo correo.</small></p><button id="gcod">Copiar código de conexión</button> <small id="codmsg"></small><details><summary class="sec">Cambiar mi contraseña</summary><label>Contraseña nueva (8 o más caracteres)<input id="cpn" type="password" autocomplete="new-password"></label><button id="gcp">Cambiar contraseña</button> <small id="cpmsg" role="status"></small></details></div><div class="box"><details><summary class="abrir">🏪 Nombre y logo de tu negocio</summary><label>Nombre<input id="nneg" style="width:100%" maxlength="40"></label><label>Logo (una foto o imagen)<input id="nlogo" type="file" accept="image/*" style="width:100%"></label><p><button class="go" id="gneg">Guardar</button> <small id="nmsg"></small></p></details></div></section>
-<section id="impr"><p>🖨️ Elige qué imprimir, revisa cómo quedará y toca «Imprimir».</p>
-<div class="dos"><div>
-<div class="box"><h2>1. ¿Qué vas a imprimir?</h2><label>Documento<select id="idoc"></select></label><div id="iops"></div></div>
-<div class="box"><h2>2. Impresora y papel</h2><div class="f"><label id="iimpl">Impresora<select id="iimp"></select></label><label>Tamaño de papel<select id="ipap"></select></label><label id="itipl">Tipo de papel<select id="itip"></select></label><label>Copias<input id="icop" type="number" min="1" max="99" value="1"></label></div>
-<div id="imed" class="f" hidden><label>Ancho (mm)<input id="ian" type="number" min="25" max="330" value="100"></label><label>Alto (mm)<input id="ial" type="number" min="25" max="500" value="150"></label></div>
-<details><summary class="sec">Color, orientación y dos caras</summary><div class="f"><label>Color<select id="icol"><option value="1">A color</option><option value="">Blanco y negro</option></select></label><label>Orientación<select id="iori"><option value="">Vertical</option><option value="1">Horizontal</option></select></label><label>Caras<select id="idup"><option value="simplex">Una cara</option><option value="longEdge">Dos caras</option><option value="shortEdge">Dos caras, voltear arriba</option></select></label></div></details>
-<p><small id="inota"></small></p></div></div>
-<div class="box"><h2>3. Así quedará</h2><div id="visor"></div><button id="ibtn">🖨️ Imprimir</button><p><button id="idlg" hidden>Más opciones de la impresora</button> <button id="ipdf" hidden>Ver en PDF</button></p><p id="imsg2" role="status"></p></div></div>
-<div class="box"><details id="iadm"><summary class="abrir">📡 Mis impresoras WiFi</summary><div id="iwifi"></div></details></div></section>
+<section id="impr"><div class="box"><h2>🖨️ Centro de impresión</h2><p>Prepara, imprime o envía por WhatsApp tickets, fotos, etiquetas y reportes.</p><button class="go" data-ci="">Abrir centro de impresión</button></div></section>
 </main>
-<script src="config.js"></script><script src="nube.js"></script><script src="imprimir.js"></script>
+<script src="config.js"></script><script src="nube.js"></script><script src="motor/pagina.js"></script><script src="motor/salida.js"></script><script src="motor/ipp.js"></script><script src="motor/puente.js"></script><script src="motor/documentos.js"></script><script src="motor/impresoras.js"></script><script src="centro.js"></script>
 <script>
 const $=i=>document.getElementById(i),m=n=>(n<0?"-$":"$")+Math.abs(n).toFixed(2),esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 let modo=null,pausa=false,refBaja=null,VD={},D={},dl=null,listo=false,local=false,cart={},edit=null,arm=null;
@@ -127,7 +120,7 @@ function render(){
  $("cambio").textContent=$("pago").value==="Efectivo"&&r?(r>=t?"Cambio: "+m(r-t):"Faltan "+m(t-r)):"";
  $("cobrar").disabled=!listo||!t&&!Object.keys(cart).length;
  $("gprod").disabled=$("ggas").disabled=!listo;
- $("lprod").innerHTML=P.map(p=>row(`${esc(p.n)}<br><small class="${!p.serv&&p.s<=p.min?"low":""}">${p.serv?"Servicio":p.s+" piezas"} · ganas ${m(p.precio-p.costo)} c/u</small>`,m(p.precio),`<button data-ed="${p.id}">Editar</button>${del(p.id)}`)).join("")||"<small>Aún no tienes productos.</small>";
+ $("lprod").innerHTML=P.map(p=>row(`${esc(p.n)}<br><small class="${!p.serv&&p.s<=p.min?"low":""}">${p.serv?"Servicio":p.s+" piezas"} · ganas ${m(p.precio-p.costo)} c/u</small>`,m(p.precio),`<button data-ci="etiquetas" data-cid="${p.id}" aria-label="Imprimir etiqueta">🏷️</button><button data-ed="${p.id}">Editar</button>${del(p.id)}`)).join("")||"<small>Aún no tienes productos.</small>";
  $("lgas").innerHTML=all("g").sort((a,b)=>b.f-a.f).map(g=>row(`${esc(g.n)}<br><small>${esc(g.tipo)} · ${new Date(g.f).toLocaleDateString("es-MX")}</small>`,m(g.monto),del(g.id))).join("")||"<small>Sin gastos anotados.</small>";
  finanzas(P);cajas();extras();compras();mas();clientes();resumen();ofertas();puntosUI();marca();acceso()}
 function periodo(){const n=+$("per").value;if(!n)return 0;const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-n+1);return+d}
@@ -143,7 +136,7 @@ function finanzas(P){
  const c={};V.forEach(v=>v.items.forEach(i=>c[i.n]=(c[i.n]||0)+i.q));
  const top=Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,5),low=P.filter(p=>!p.serv&&p.s<=p.min),quietos=P.filter(p=>p.s>0&&!c[p.n]&&!V.some(v=>v.items.some(i=>i.partes?.some(x=>x.id===p.id)))).slice(0,5);
  $("tips").innerHTML="<h2>Para vender más</h2>"+row("Más vendidos",top.map(([n,q])=>esc(n)+" ("+q+")").join(", ")||"Sin ventas")+row("Surte pronto",low.map(p=>esc(p.n)).join(", ")||"Todo bien")+row("Sin venta: ponlos a la vista o en paquete",quietos.map(p=>esc(p.n)).join(", ")||"Ninguno");
- $("hist").innerHTML="<h2>Ventas</h2>"+(V.slice(0,50).map(v=>row(`${v.items.map(i=>i.q+" "+esc(i.n)).join(", ")}<br><small>${new Date(v.f).toLocaleString("es-MX")} · ${esc(v.pago)}${v.vendedor?" · "+esc(v.vendedor):""}</small>`,m(v.total),del(v.id))).join("")||"<small>Sin ventas en este periodo.</small>")}
+ $("hist").innerHTML="<h2>Ventas</h2>"+(V.slice(0,50).map(v=>row(`${v.items.map(i=>i.q+" "+esc(i.n)).join(", ")}<br><small>${new Date(v.f).toLocaleString("es-MX")} · ${esc(v.pago)}${v.vendedor?" · "+esc(v.vendedor):""}</small>`,m(v.total),`<button data-ci="${v.entrega!==undefined?"nota":"ticket"}" data-cid="${v.id}" aria-label="Imprimir o enviar">🖨️</button>`+del(v.id))).join("")||"<small>Sin ventas en este periodo.</small>")}
 function hay(p){return p.serv?Infinity:p.s}
 const partes=id=>D[id].t==="k"?D[id].items:[{id,q:1}];
 const usado=pid=>Object.entries(cart).reduce((a,[id,q])=>a+(D[id]?partes(id).filter(c=>c.id===pid).reduce((s,c)=>s+c.q*q,0):0),0);
@@ -184,8 +177,7 @@ $("cobrar").onclick=()=>{
  if(v.pago==="Fiado"&&!v.cliente){$("cli").closest("details").open=true;$("cli").focus();$("ticket").textContent="Escribe el nombre del cliente.";return}
  cart={};$("desc").value=0;$("recibe").value=$("cli").value="";canje=false;
  const vid=uid("v");enLote(()=>{mover(items,-1);return put(vid,v)});
- const txt=negocio()+"\n"+items.map(i=>i.q+" x "+i.n).join("\n")+"\nTotal: "+m(v.total)+"\n¡Gracias por tu compra!";
- $("ticket").innerHTML=`<a style="color:var(--blue)" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(txt)}">Enviar ticket por WhatsApp</a> <button data-tk="${vid}">🖨️ Imprimir ticket</button>`;$("ticket").insertAdjacentHTML("afterbegin","<b>✅ Venta guardada: "+m(v.total)+"</b><br>");$("buscar").focus()};
+ $("ticket").innerHTML=`<button data-ci="ticket" data-cid="${vid}">🖨️ Imprimir ticket</button> <button data-ci="ticket" data-cid="${vid}" data-ciw>💬 Ticket por WhatsApp</button>`;$("ticket").insertAdjacentHTML("afterbegin","<b>✅ Venta guardada: "+m(v.total)+"</b><br>");$("buscar").focus()};
 $("cf").oninput=$("cr").oninput=$("cc").oninput=cajas;
 $("gcorte").onclick=()=>{if(!$("cc").value){$("cesp").textContent="Escribe cuánto efectivo contaste.";return}
  const d={t:"c",f:Date.now(),dif:Math.round((num("cc")-esperado())*100)/100};["cf","cr","cc"].forEach(i=>$(i).value="");put(uid("c"),d)};
@@ -212,14 +204,14 @@ $("gcom").onclick=()=>{const id=$("xp").value,p=D[id],q=Math.floor(num("xq")),mo
  $("xq").value=$("xt").value="";$("xmsg").textContent="Compra registrada."};
 $("resp").onclick=async()=>{try{await dl.save({filename:"respaldo-papeleria.json",data:JSON.stringify(Object.fromEntries(Object.entries(D).filter(([,d])=>modo!=="nube"||d.t!=="u")))})}catch(e){}};
 $("rest").onchange=async e=>{const archivo=e.target.files[0];if(!archivo)return;
- try{const datos=Object.entries(JSON.parse(await archivo.text())).filter(([id,d])=>/^\w+$/.test(id)&&d&&/^[pvgkmcn]$/.test(d.t));
+ try{const datos=Object.entries(JSON.parse(await archivo.text())).filter(([id,d])=>/^\w+$/.test(id)&&d&&/^[pvgkmcnl]$/.test(d.t));
   const limpio=(k,v)=>["costo","precio","s","min","may","mq","monto","total","dif","f","v","q"].includes(k)?Number(v)||0:v;
   await enLote(async()=>{for(const [id,d] of datos)await put(id,JSON.parse(JSON.stringify(d),limpio))});
   $("rmsg").textContent="Se recuperaron "+datos.length+" registros."}
  catch(x){$("rmsg").textContent="Ese archivo no es un respaldo válido."}e.target.value=""};
 function mas(){
  const E=all("v").filter(v=>v.entrega!==undefined&&!v.entregado).sort((a,b)=>a.entrega.localeCompare(b.entrega));
- $("lenc").innerHTML=E.map(v=>row(`${esc(v.cliente)}: ${esc(v.items[0].n)}<br><small>Entrega ${esc(v.entrega||"sin fecha")} · resta ${m(debe(v))}</small>`,"",`<button data-ent="${v.id}">Entregado</button>`)).join("")||"<small>Sin encargos pendientes.</small>";
+ $("lenc").innerHTML=E.map(v=>row(`${esc(v.cliente)}: ${esc(v.items[0].n)}<br><small>Entrega ${esc(v.entrega||"sin fecha")} · resta ${m(debe(v))}</small>`,"",`<button data-ci="nota" data-cid="${v.id}" aria-label="Imprimir o enviar nota">🖨️</button><button data-ent="${v.id}">Entregado</button>`)).join("")||"<small>Sin encargos pendientes.</small>";
  $("genc").disabled=!listo;
  const L=all("p").filter(p=>!p.serv&&p.s<=p.min).map(p=>Math.max(1,p.min*2-p.s)+" x "+p.n);
  $("surt").innerHTML=L.length?L.map(x=>row(esc(x),"")).join("")+`<p><a style="color:var(--blue)" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("Pedido:\n"+L.join("\n"))}">Enviar pedido por WhatsApp</a></p>`:"<small>No falta nada por ahora.</small>";
@@ -236,7 +228,7 @@ function clientes(){const C={};all("v").forEach(v=>{if(!v.cliente)return;const k
  const L=Object.values(C).sort((a,b)=>b.total-a.total),yo=C[$("cli").value.trim().toLowerCase()];
  $("lcli").innerHTML=L.map(c=>`<option value="${esc(c.n)}"></option>`).join("");
  $("cinfo").textContent=yo?"Lleva "+yo.veces+" compras"+(yo.veces>=5?". ¡Cliente frecuente! Puedes darle descuento.":""):"";
- $("frec").innerHTML="<h2>Mejores clientes</h2>"+(L.slice(0,5).map(c=>row(`${esc(c.n)}<br><small>${c.veces} compras</small>`,m(c.total))).join("")||"<small>Anota el nombre del cliente al cobrar para verlo aquí.</small>")}
+ $("frec").innerHTML="<h2>Mejores clientes</h2>"+(L.slice(0,5).map(c=>row(`${esc(c.n)}<br><small>${c.veces} compras</small>`,m(c.total),`<button data-ci="cliente" data-cid="${esc(c.n)}" aria-label="Estado de cuenta">📄</button>`)).join("")||"<small>Anota el nombre del cliente al cobrar para verlo aquí.</small>")}
 $("cli").oninput=()=>{canje=false;render()};
 let cat="";
 function resumen(){const C=[...new Set(all("p").map(p=>p.cat).filter(Boolean))].sort();if(cat&&!C.includes(cat))cat="";
@@ -298,7 +290,7 @@ function ofertas(){const ids=Object.keys(cart).filter(id=>D[id]),en=new Set(ids.
  const S=[...new Set([...fijas,...Object.keys(C).sort((a,b)=>C[b]-C[a])])].filter(id=>id&&D[id]?.t==="p"&&!en.has(id)&&cabe(id)).slice(0,3);
  $("sug").innerHTML=S.length?"<p><b>¿Se lleva también?</b><br>"+S.map(id=>`<button data-add="${id}">+ ${esc(D[id].n)} ${m(D[id].precio)}</button>`).join(" ")+"</p>":"";
  const txt="Cotización de "+negocio()+"\n"+ids.map(id=>cart[id]+" x "+D[id].n+": "+m(linea(id,cart[id]))).join("\n")+"\nTotal: "+m(total())+"\nVálida por 7 días.";
- $("coti").innerHTML=ids.length?`<a style="color:var(--blue)" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(txt)}">Enviar como cotización por WhatsApp</a>`:""}
+ $("coti").innerHTML=ids.length?`<a style="color:var(--blue)" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(txt)}">Enviar cotización como texto</a> <button data-ci="cotizacion">🖨️ Cotización en PDF</button>`:""}
 let canje=false;
 function promo(p){const h=new Date(),hoy=new Date(h-h.getTimezoneOffset()*60000).toISOString().slice(0,10);return !!p.pro&&(!p.pini||hoy>=p.pini)&&(!p.pfin||hoy<=p.pfin)}
 function linea(id,q){const u=pr(id,q);let n=q;if(u===D[id].precio&&promo(D[id]))n=D[id].pro==="3x2"?q-Math.floor(q/3):q-Math.floor(q/2)*.5;return u*n}
@@ -329,7 +321,7 @@ $("csv").onclick=async()=>{const q=s=>'"'+String(s).replace(/^[=+\-@]/,"'$&").re
  try{await dl.save({filename:"cuentas-papeleria.csv",data:"\ufeff"+f.map(r=>r.map(q).join(",")).join("\n")})}catch(e){}};
 function preparar(txt){listo=true;$("estado").textContent=txt;render()}
 const nativo=window.Capacitor?.Plugins?.Impresora;
-dl={save:async({filename,data})=>{if(nativo)return nativo.guardar({nombre:filename,datos:data});const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}};
+dl={save:async({filename,data})=>{if(nativo)return nativo.guardar({nombre:filename,b64:Salida.b64(new TextEncoder().encode(data))});const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}};
 $("csv").hidden=$("resp").hidden=false;
 function usarLocal(){modo="local";localStorage.setItem("pv.modo","local");$("entrada").hidden=true;$("login").hidden=false;try{D=JSON.parse(localStorage.getItem("pos"))||{}}catch(e){}preparar("Los datos se guardan solo en este equipo.")}
 let codigoInv="",repintar=false,vNegocios=[];

@@ -80,8 +80,8 @@ def prueba(nombre, f):
     res.append((nombre, ok, det)); print('ok   ' if ok else 'FALLA', nombre, det, flush=True)
     img = subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout
     with open(f'prueba/{len(res)}.png', 'wb') as s: s.write(img)
-    if len(res) in (2, 3):
-        t = base64.b64encode(img).decode(); print('\n'.join(f'IMG{len(res)} ' + t[i:i + 3000] for i in range(0, len(t), 3000)))
+    if len(res) == 3 or not ok:
+        t = base64.b64encode(img).decode(); print('\n'.join(f'IMG{len(res) if ok else "F" + str(len(res))} ' + t[i:i + 3000] for i in range(0, len(t), 3000)))
 
 def entrar(primera):
     if primera: tocar(txt='Usar solo en este equipo'); esperar(txt='Crea tu administrador')
@@ -101,18 +101,60 @@ def venta():
 def persistencia():
     adb('shell', 'am', 'force-stop', P); abrir(); esperar(id='lu'); entrar(False); esperar(txt='Quedan 4')
 
-def vertical():
-    """La hoja de la vista previa del sistema debe quedar parada, no acostada."""
-    h = [n for n in ver() if n['id'] in ('page_content', 'preview_page', 'content') and n['w'] > 200 and n['h'] > 200]
-    print('hojas de la vista previa:', [(n['id'], n['w'], n['h']) for n in h])
-    p = [n for n in h if n['id'] == 'page_content']
-    if p and p[0]['w'] > p[0]['h']: raise RuntimeError('El ticket sale acostado')
+def panel(**q):
+    """Toca algo dentro del panel de opciones del centro de impresión."""
+    for i in range(14):
+        r = [n for n in ver() if cumple(n, **q) and n['w'] > 10 and n['h'] > 10 and ALTO * .47 < n['y'] < ALTO * .83]
+        if r: adb('shell', 'input', 'tap', str(r[-1]['x']), str(r[-1]['y'])); time.sleep(1); return
+        a, b = (.78, .56) if i < 10 else (.56, .8)
+        adb('shell', 'input', 'swipe', str(ANCHO // 2), str(int(ALTO * a)), str(ANCHO // 2), str(int(ALTO * b)), '350'); time.sleep(.6)
+    raise RuntimeError(f'No encontré {q}')
+
+def boton(id):
+    n = esperar(id=id); adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); time.sleep(1)
+
+def centro():
+    if not [n for n in ver() if n['id'] == 'ci-imprimir']: menu('Imprimir'); esperar(id='ci-imprimir')
+
+def atras_a_app():
+    for _ in range(4):
+        if [n for n in ver() if n['id'] in ('ci-imprimir', 'waenv')]: return
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
+    abrir()
 
 def imprimir():
-    menu('Imprimir'); tocar(id='ibtn'); paquete_visible('printspooler'); time.sleep(4); foto('IMG9'); vertical(); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()
+    centro(); foto('IMG4'); boton('ci-imprimir'); paquete_visible('printspooler'); time.sleep(4); foto('IMG9')
+    h = [n for n in ver() if n['id'] == 'page_content']
+    if h and h[0]['w'] > h[0]['h']: raise RuntimeError('El ticket sale acostado')
+    atras_a_app()
+
+def whatsapp():
+    centro(); boton('ci-wa'); boton('waenv'); time.sleep(5)
+    log = adb('logcat', '-d', '-s', 'RECEPTOR'); m = re.search(r'accion=(\S+) tipo=(\S+) bytes=(\d+) inicio=(\S+)', log)
+    if not m: raise RuntimeError('El archivo no llegó')
+    print('recibido:', m.group(0)); atras_a_app()
+    if m.group(2) != 'application/pdf' or int(m.group(3)) < 5000 or m.group(4) != '%PDF-': raise RuntimeError('Llegó incompleto: ' + m.group(0))
+    esperar(txt='WhatsApp se abrió con el archivo listo'); boton('wacerrar')
+
+def conectar(ip):
+    centro(); n = [n for n in ver() if n['id'] == 'ci-t-impresora']
+    if not n or n[0]['w'] < 20: raise RuntimeError('No se ve la pestaña Impresora')
+    adb('shell', 'input', 'tap', str(n[0]['x']), str(n[0]['y'])); time.sleep(1)
+    panel(id='ci-ip'); adb('shell', 'input', 'text', ip); time.sleep(.5); panel(id='ci-conip')
+
+def ipp():
+    conectar(os.environ['IPP']); esperar(txt='Conectada y lista', seg=30); foto('IMG5'); panel(txt='Página de prueba'); esperar(txt='La impresora confirmó que terminó', seg=90)
+    d = os.environ['COLA']; l = [os.path.join(r, x) for r, _, fs in os.walk(d) for x in fs]; print('archivos en la impresora:', [(x, os.path.getsize(x)) for x in l])
+    if not any(os.path.getsize(x) > 5000 and open(x, 'rb').read(5) in (b'%PDF-', b'RaS2P') for x in l): raise RuntimeError('La impresora no recibió el documento')
+
+def termica():
+    conectar('10.0.2.2:9100'); esperar(txt='Respondió como impresora de tickets', seg=30); panel(txt='de 80 mm'); esperar(txt='Conectada y lista', seg=30)
+    boton('ci-imprimir'); esperar(txt='ticket recibido, sin errores', seg=40); b = open('/tmp/termica.bin', 'rb').read(); print('térmica recibió', len(b), 'bytes')
+    if not (b.startswith(b'\x1b@\x1dv0\0\x48\0') and b.endswith(b'\x1dVB\0')): raise RuntimeError('El ticket llegó mal')
 
 def archivos():
-    menu('Finanzas'); tocar(id='rest'); paquete_visible('documentsui'); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()
+    n = esperar(id='ci-t-principal', seg=5); adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); time.sleep(1)
+    boton('ci-cerrar') ; esperar(txt='Vender'); menu('Finanzas'); tocar(id='rest'); paquete_visible('documentsui'); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()
 
 def registro():
     """Falla solo por errores de la propia app; los del sistema se muestran para revisarlos."""
@@ -133,7 +175,7 @@ def registro():
 if __name__ == '__main__' and 'unittest' not in sys.argv:
     adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0'); adb('shell', 'pm', 'clear', P); adb('logcat', '-c'); abrir()
     for n, f in [('Crear administrador y entrar', lambda: entrar(True)), ('Alta de producto e inventario', producto), ('Venta descuenta inventario', venta),
-                 ('Los datos siguen tras cerrar la app', persistencia), ('Abre la impresión de Android', imprimir), ('Abre el selector de archivos', archivos), ('Sin errores críticos en Logcat', registro)]: prueba(n, f)
+                 ('Los datos siguen tras cerrar la app', persistencia), ('Impresión con la ventana de Android', imprimir), ('Archivo entregado a WhatsApp (receptor de prueba)', whatsapp), ('Impresión directa IPP por red', ipp), ('Impresión directa ESC/POS por red', termica), ('Abre el selector de archivos', archivos), ('Sin errores críticos en Logcat', registro)]: prueba(n, f)
     bien = all(o for _, o, _ in res)
-    open('prueba/resultado.md', 'w').write('Pruebas en Android 14 virtual:\n\n' + '\n'.join(f"- {'✅' if o else '❌'} {n}{': ' + d if d else ''}" for n, o, d in res) + '\n- ⚪ Conexión con Supabase e impresión en papel: no se prueban aquí.\n')
+    open('prueba/resultado.md', 'w').write('Pruebas en Android 14 virtual:\n\n' + '\n'.join(f"- {'✅' if o else '❌'} {n}{': ' + d if d else ''}" for n, o, d in res) + '\n- ⚪ No se prueban aquí: papel real, Bluetooth, USB, WhatsApp real y Supabase.\n')
     open('prueba/funciones.txt', 'w').write('si' if bien else 'no')

@@ -1,3 +1,2 @@
 const{contextBridge,ipcRenderer}=require("electron");
-const f=n=>d=>ipcRenderer.invoke("pv:"+n,d);
-contextBridge.exposeInMainWorld("escritorio",{plataforma:process.platform,listar:f("listar"),buscar:f("buscar"),consultar:f("consultar"),imprimir:f("imprimir"),imprimirIP:f("imprimirIP"),verPDF:f("verPDF")});
+contextBridge.exposeInMainWorld("escritorio",{plataforma:process.platform,pedir:(f,d)=>ipcRenderer.invoke("pv",f,d)});
