@@ -137,8 +137,11 @@ def whatsapp():
     if m.group(2) != 'application/pdf' or int(m.group(3)) < 5000 or m.group(4) != '%PDF-': raise RuntimeError('Llegó incompleto: ' + m.group(0))
     esperar(txt='WhatsApp se abrió con el archivo listo'); boton('wacerrar')
 
+def mas():
+    if [n for n in ver() if n['id'] == 'ci-mas' and n['w'] > 10]: boton('ci-mas')
+
 def conectar(ip):
-    centro(); n = [n for n in ver() if n['id'] == 'ci-t-impresora']
+    centro(); mas(); n = [n for n in ver() if n['id'] == 'ci-t-impresora']
     if not n or n[0]['w'] < 20: raise RuntimeError('No se ve la pestaña Impresora')
     adb('shell', 'input', 'tap', str(n[0]['x']), str(n[0]['y'])); time.sleep(1)
     panel(id='ci-ip'); adb('shell', 'input', 'text', ip); time.sleep(.5); panel(id='ci-conip')
@@ -154,7 +157,6 @@ def termica():
     if not (b.startswith(b'\x1b@\x1dv0\0\x48\0') and b.endswith(b'\x1dVB\0')): raise RuntimeError('El ticket llegó mal')
 
 def archivos():
-    n = esperar(id='ci-t-principal', seg=5); adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); time.sleep(1)
     boton('ci-cerrar') ; esperar(txt='Vender'); menu('Finanzas'); tocar(id='rest'); paquete_visible('documentsui'); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()
 
 def registro():

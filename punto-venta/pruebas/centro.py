@@ -28,7 +28,7 @@ with sync_playwright() as p:
     for k in ['nota','cotizacion','etiquetas','precios','inventario','surtido','cartel','corte','finanzas','gastos','cliente','foto','archivo']:
         A.click(f'.ci-docs [data-v={k}]'); L(A); ok('documento ' + k, hojas(A) == 1 and A.locator('.ci-docs .on').get_attribute('data-v') == k)
     A.click('.ci-docs [data-v=inventario]'); L(A); n = int(A.inner_text('.ci-pag').split(' de ')[1]); ok(f'varias paginas ({n})', n > 1)
-    A.click('[data-a=todas]'); L(A); ok('ver todas las paginas', hojas(A) == n); A.click('[data-a=todas]'); A.click('[data-a=sig]'); L(A); ok('pasar pagina', A.inner_text('.ci-pag').startswith('2'))
+    A.click('[data-a=todas]'); L(A); ok('ver todas las paginas', hojas(A) == n); A.click('[data-a=todas]'); A.click('.ci-barra [data-a=sig]'); L(A); ok('pasar pagina', A.inner_text('.ci-pag').startswith('2'))
     z = A.inner_text('.ci-zoom'); A.click('[data-a=mas]'); L(A); ok('ampliar', A.inner_text('.ci-zoom') != z); A.click('[data-a=completa]')
     A.click('[data-a=girar]'); L(A); ok('girar hoja', info(A).startswith('279 mm')); A.click('[data-a=girar]')
     A.click('[data-a=marg]'); L(A); ok('ocultar margenes', A.locator('.ci-hojas i').count() == 0); A.click('[data-a=marg]')
@@ -50,7 +50,7 @@ with sync_playwright() as p:
     # PDF externo
     A.click('.ci-docs [data-v=archivo]'); A.set_input_files('#ci-arch', '/tmp/inv.pdf'); A.wait_for_timeout(1500); ok('abre un PDF y muestra sus paginas', A.inner_text('.ci-pag').endswith(f'de {n}') and A.is_enabled('footer [data-a=wa]')); A.screenshot(path='/tmp/c5.png')
     # tabuladores, impresora, avanzado
-    A.click('.ci-docs [data-v=ticket]'); A.click('.ci-tabs [data-v=impresora]'); ok('navegador explica por que no hay conexion directa', 'no permite conectarse' in A.inner_text('.ci-panel')); A.click('.ci-tabs [data-v=avanzado]'); ok('avanzado oculto', A.locator('[data-k=dpi]').count() == 0); A.click('.ci-panel [data-a=avz]'); ok('avanzado se muestra', A.locator('[data-k=dpi]').count() == 1)
+    A.click('.ci-docs [data-v=ticket]'); A.click('.ci-tabs [data-v=impresora]'); ok('navegador explica por que no hay conexion directa', 'no permite conectarse' in A.inner_text('.ci-panel')); A.click('.ci-tabs [data-v=avanzado]'); ok('avanzado oculto', A.locator('.ci-panel [data-k=dpi]').count() == 0); A.click('.ci-panel [data-a=avz]'); ok('avanzado se muestra', A.locator('.ci-panel [data-k=dpi]').count() == 1)
     # WhatsApp
     A.evaluate("window.__c=[];navigator.canShare=()=>true;navigator.share=async d=>{__c.push(d.files.map(f=>[f.name,f.type,f.size]))};0")
     A.click('footer [data-a=wa]'); A.fill('#wa-n', 'Luis'); A.fill('#wa-t', '55 1234 5678'); A.click('[data-a=waguarda]'); A.screenshot(path='/tmp/c6.png')
@@ -84,9 +84,12 @@ with sync_playwright() as p:
     ok('ESC/POS: 72 mm utiles, texto, corte, cajon y 2 copias', bw == 72 and fil == 320 and neg > 2000 and uno[p_:] == b'\x1bd\x04\x1dVB\0\x1bp\0\x19\xfa' and e[:len(uno)] == e[len(uno):])
     # celular
     c2, B = nueva(390, 844, device_scale_factor=2, has_touch=True); B.click('#ticket [data-ci=ticket] >> nth=0'); L(B); B.screenshot(path='/tmp/m1.png'); ok('celular: botones y vista previa a la vista', all(B.locator(s).bounding_box()['y'] < 844 for s in ['footer [data-a=imprimir]', 'footer [data-a=wa]', '.ci-hojas canvas']) and B.evaluate("document.documentElement.scrollWidth") <= 390)
+    vis = lambda x: B.is_visible(x); ok('celular: diseño sencillo de la muestra', all(vis(f'.ci-rapido [data-k={k}]') for k in ['doc', 'imp', 'pap', 'cal']) and not vis('.ci-tabs') and B.locator('.ci-vista').bounding_box()['height'] > 300)
+    B.select_option('.ci-rapido [data-k=doc]', 'foto'); L(B); B.set_input_files('.ci-rapido [data-file=foto]', '/tmp/foto.jpg'); L(B); L(B); ok('celular: elegir foto desde la vista sencilla', B.is_enabled('#ci-imprimir') and '(1 lista)' in B.inner_text('.ci-rapido')); B.select_option('.ci-rapido [data-k=pap]', 'foto5x7'); B.select_option('.ci-rapido [data-k=cal]', '5'); L(B); ok('celular: tamaño y calidad se aplican', '127 mm' in info(B) and B.evaluate("document.querySelector('.ci-panel [data-k=cal]').value") == '5'); B.screenshot(path='/tmp/m5.png')
+    B.select_option('.ci-rapido [data-k=imp]', '_nueva'); L(B); ok('celular: agregar impresora abre su pestaña', vis('#ci-t-impresora') and B.get_attribute('#ci-t-impresora', 'aria-selected') == 'true'); B.click('#ci-listo'); ok('celular: Listo regresa', vis('.ci-rapido')); B.select_option('.ci-rapido [data-k=doc]', 'ticket'); L(B); B.click('#ci-mas'); L(B); B.screenshot(path='/tmp/m2.png')
     dedo = "()=>{const f=document.querySelector('.ci-hojas figure'),r=f.getBoundingClientRect(),e=(t,y)=>f.dispatchEvent(new PointerEvent(t,{bubbles:true,pointerId:1,pointerType:'touch',clientX:r.x+50,clientY:r.y+y}));f.setPointerCapture=()=>{};e('pointerdown',10);e('pointermove',400);e('pointerup',400)}"; tinta = "()=>{const c=document.querySelector('.ci-hojas canvas'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]<100)n++;return n}"
     n0 = B.evaluate(tinta); B.evaluate(dedo); L(B); ok('deslizar el dedo no mueve el ticket', B.evaluate(tinta) == n0 > 500)
     B.click('.ci-tabs [data-v=composicion]'); B.evaluate(dedo); L(B); ok('en Composicion se mueve sin salirse', 'contenido movido' in B.evaluate("document.querySelector('.ci-info').textContent") and B.evaluate(tinta) > 200); B.click('.ci-panel [data-a=centrar]'); L(B); ok('centrar restablece', B.evaluate(tinta) == n0)
-    B.click('.ci-tabs [data-v=accesos]'); B.screenshot(path='/tmp/m2.png'); B.click('footer [data-a=wa]'); B.screenshot(path='/tmp/m3.png'); B.click('.ven header button'); B.select_option('.movil select', 'finanzas') if B.is_visible('.movil select') else (B.click('.ci-tabs [data-v=principal]'), B.select_option('.movil select', 'finanzas')); L(B); ok('celular: cambiar documento', '216 mm' in info(B)); B.screenshot(path='/tmp/m4.png')
+    B.click('footer [data-a=wa]'); B.screenshot(path='/tmp/m3.png'); B.click('.ven header button'); B.click('#ci-listo'); B.select_option('.ci-rapido [data-k=doc]', 'finanzas'); L(B); ok('celular: cambiar documento', '216 mm' in info(B)); B.screenshot(path='/tmp/m4.png')
     ok('sin errores ' + str(err[:4]), not err); b.close()
 sys.exit(bool(mal))

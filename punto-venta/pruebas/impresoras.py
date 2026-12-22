@@ -69,8 +69,8 @@ with sync_playwright() as p:
     g.click('[data-a=conectar]'); listo(); ok('conecta y muestra tinta', 'Conectada y lista' in g.inner_text('.ci-panel') and 'Cian 9%' in g.inner_text('.ci-panel')); g.screenshot(path='/tmp/i1.png')
     g.fill('#ci-ip', '192.168.7.99'); g.click('[data-a=ip]'); listo(); ok('IP sin impresora no se da por conectada', 'No hubo respuesta' in msj())
     g.fill('#ci-ip', '8.8.8.8'); g.click('[data-a=ip]'); listo(); ok('no acepta direcciones de internet', 'No hubo respuesta' in msj() or 'red' in msj())
-    tab('principal'); ok('papel y tipos segun la impresora', 'no lo ofrece' in g.inner_text('[data-k=pap]') and g.locator('[data-k=tipo] option').count() == 3)
-    g.select_option('[data-k=pap]', 'oficio'); g.select_option('[data-k=tipo]', 'photographic-glossy'); g.select_option('[data-k=cal]', '5'); g.select_option('[data-k=dup]', 'longEdge'); g.fill('[data-k=cop]', '2'); g.wait_for_timeout(300)
+    tab('principal'); ok('papel y tipos segun la impresora', 'no lo ofrece' in g.inner_text('.ci-panel [data-k=pap]') and g.locator('.ci-panel [data-k=tipo] option').count() == 3)
+    g.select_option('.ci-panel [data-k=pap]', 'oficio'); g.select_option('.ci-panel [data-k=tipo]', 'photographic-glossy'); g.select_option('.ci-panel [data-k=cal]', '5'); g.select_option('.ci-panel [data-k=dup]', 'longEdge'); g.fill('.ci-panel [data-k=cop]', '2'); g.wait_for_timeout(300)
     def imprime(): rec.clear(); g.click('footer [data-a=imprimir]'); listo(); return next((x for x in rec if x[0] == 2), None)
     r = imprime(); x = dict(r[1]); mc = [v for k, v in r[1] if k == 'media-col']; ok('PDF directo con papel, tipo, calidad, copias y dos caras', r[2][:5] == b'%PDF-' and 21600 in mc and 34000 in mc and 'photographic-glossy' in mc and (x['copies'], x['sides'], x['print-quality']) == (2, 'two-sided-long-edge', 5) and 'terminó' in msj())
     for f, firma in [('image/pwg-raster', b'RaS2'), ('image/urf', b'UNIRAST\0'), ('image/jpeg', b'\xff\xd8\xff')]:
@@ -78,13 +78,13 @@ with sync_playwright() as p:
     cfg['formatos'] = ['application/postscript']; imprime(); ok('formato incompatible explica alternativa', 'ventana de impresión' in msj()); cfg['formatos'] = ['application/pdf']
     cfg['estado'] = 5; cfg['motivos'] = ['media-empty-error']; r = imprime(); ok('sin papel: no envia y avisa', r is None and 'Sin papel' in msj()); cfg['estado'] = 3; cfg['motivos'] = ['none']
     cfg['fin'] = 8; imprime(); ok('trabajo interrumpido no se reporta como bueno', 'interrumpido' in msj() and '⚠️' in msj()); cfg['fin'] = 9
-    tab('avanzado'); g.click('.ci-panel [data-a=avz]'); g.select_option('[data-k=bandeja]', 'manual'); r = imprime(); ok('bandeja del fabricante', 'manual' in [v for k, v in r[1] if k == 'media-col'])
+    tab('avanzado'); g.click('.ci-panel [data-a=avz]'); g.select_option('.ci-panel [data-k=bandeja]', 'manual'); r = imprime(); ok('bandeja del fabricante', 'manual' in [v for k, v in r[1] if k == 'media-col'])
     # térmica
     tab('impresora'); g.fill('#ci-ip', '192.168.7.6:9100'); g.click('[data-a=ip]'); listo(); ok('termica pide confirmar', 'Respondió como impresora de tickets' in g.inner_text('.ci-panel')); g.click('[data-a=esterm][data-v="80"]'); listo(); ok('termica conectada', 'Conectada y lista' in msj())
-    tdatos.clear(); g.click('footer [data-a=imprimir]'); listo(); ok('ticket ESC/POS enviado', any(d.startswith(b'\x1b@\x1dv0\0\x48\0') and d.endswith(b'\x1dVB\0') for d in tdatos) and 'sin errores' in msj()); ok('termica solo ofrece papel de ticket', g.evaluate("(()=>{document.querySelector('.ci-tabs [data-v=principal]').click();return [...document.querySelectorAll('[data-k=pap] option')].map(o=>o.value).join()})()") == 't80,t58')
+    tdatos.clear(); g.click('footer [data-a=imprimir]'); listo(); ok('ticket ESC/POS enviado', any(d.startswith(b'\x1b@\x1dv0\0\x48\0') and d.endswith(b'\x1dVB\0') for d in tdatos) and 'sin errores' in msj()); ok('termica solo ofrece papel de ticket', g.evaluate("(()=>{document.querySelector('.ci-tabs [data-v=principal]').click();return [...document.querySelectorAll('.ci-panel [data-k=pap] option')].map(o=>o.value).join()})()") == 't80,t58')
     term['resp'] = b'\x1a\x32\x72'; g.click('footer [data-a=imprimir]'); listo(); ok('termica sin papel avisa', 'Sin papel' in msj()); term['resp'] = b''; tab('impresora'); g.click('[data-a=rev] >> nth=1'); listo(); ok('termica muda: no afirma estar lista', 'no informa su estado' in msj())
     # sistema (Windows)
-    tab('principal'); g.select_option('[data-k=imp]', 'sis:HP1'); g.wait_for_timeout(300); g.click('footer [data-a=imprimir]'); listo(); f, d = hechos[-1]; ok('instalada en Windows: paginas como imagen', f == 'imprimir' and d['impresora'] == 'HP1' and base64.b64decode(d['imagenes'][0])[:3] == b'\xff\xd8\xff')
+    tab('principal'); g.select_option('.ci-panel [data-k=imp]', 'sis:HP1'); g.wait_for_timeout(300); g.click('footer [data-a=imprimir]'); listo(); f, d = hechos[-1]; ok('instalada en Windows: paginas como imagen', f == 'imprimir' and d['impresora'] == 'HP1' and base64.b64decode(d['imagenes'][0])[:3] == b'\xff\xd8\xff')
     g.click('footer [data-a=wa]'); g.fill('#wa-t', '5512345678'); g.click('[data-a=waenv]'); g.wait_for_selector('[data-a=waenv]:enabled'); f, d = hechos[-1]; ok('WhatsApp en Windows: copia PDF y abre el chat', f == 'copiar' and d['archivos'][0]['nombre'].endswith('.pdf') and 'wa.me/525512345678' in g.evaluate('__abiertos.at(-1)') and 'Ctrl + V' in g.inner_text('.ci-wamsj'))
     ok('sin errores ' + str(err), not err); b.close()
 nodo.kill()
