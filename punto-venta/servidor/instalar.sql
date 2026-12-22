@@ -1,0 +1,236 @@
+-- PUNTO DE VENTA: base de datos en la nube.
+-- Se pega completo una sola vez en Supabase > SQL Editor > Run.
+-- Se puede volver a ejecutar sin perder datos.
+
+create table if not exists public.negocios(
+  id uuid primary key default gen_random_uuid(),
+  nombre text not null check (length(nombre) between 1 and 60),
+  version bigint not null default 0,
+  creado timestamptz not null default now());
+
+create table if not exists public.miembros(
+  negocio_id uuid not null references public.negocios on delete cascade,
+  user_id uuid not null references auth.users on delete cascade,
+  nombre text not null check (length(nombre) between 1 and 60),
+  rol text not null check (rol in ('admin','cajero')),
+  permisos jsonb not null default '{}',
+  activo boolean not null default true,
+  primary key (negocio_id, user_id));
+
+create table if not exists public.invitaciones(
+  codigo text primary key,
+  negocio_id uuid not null references public.negocios on delete cascade,
+  nombre text not null,
+  rol text not null check (rol in ('admin','cajero')),
+  vence timestamptz not null default now() + interval '7 days',
+  usada boolean not null default false);
+
+-- Cada venta, producto, gasto, etc. es un registro de UN negocio.
+create table if not exists public.registros(
+  negocio_id uuid not null references public.negocios on delete cascade,
+  id text not null,
+  datos jsonb not null,
+  borrado boolean not null default false,
+  version bigint not null,
+  primary key (negocio_id, id));
+create index if not exists registros_version on public.registros(negocio_id, version);
+
+-- Operaciones ya aplicadas: si un equipo reenvía algo, no se cuenta dos veces.
+create table if not exists public.operaciones(
+  negocio_id uuid not null references public.negocios on delete cascade,
+  op text not null,
+  user_id uuid not null,
+  hecho timestamptz not null default now(),
+  primary key (negocio_id, op));
+
+-- Historia de entradas y salidas de inventario.
+create table if not exists public.movimientos(
+  negocio_id uuid not null references public.negocios on delete cascade,
+  op text not null,
+  producto text not null,
+  cantidad numeric not null,
+  user_id uuid not null,
+  hecho timestamptz not null default now(),
+  primary key (negocio_id, op));
+
+-- Nadie toca las tablas directamente: todo pasa por las funciones de abajo.
+alter table public.negocios enable row level security;
+alter table public.miembros enable row level security;
+alter table public.invitaciones enable row level security;
+alter table public.registros enable row level security;
+alter table public.operaciones enable row level security;
+alter table public.movimientos enable row level security;
+revoke all on public.negocios, public.miembros, public.invitaciones,
+  public.registros, public.operaciones, public.movimientos from anon, authenticated, public;
+
+create or replace function public.pv_puede(m public.miembros, f text) returns boolean
+language sql immutable set search_path = '' as $$
+  select m.rol = 'admin' or coalesce((m.permisos->>f)::boolean, f not in ('inv','gas','fin'))
+$$;
+
+create or replace function public.pv_mis_negocios() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'nombre', n.nombre, 'rol', m.rol) order by n.creado), '[]')
+  from public.miembros m join public.negocios n on n.id = m.negocio_id
+  where m.user_id = auth.uid() and m.activo
+$$;
+
+create or replace function public.pv_crear_negocio(p_negocio text, p_nombre text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v_id uuid;
+begin
+  if auth.uid() is null then raise exception 'Inicia sesión'; end if;
+  insert into public.negocios(nombre, version) values (trim(p_negocio), 1) returning id into v_id;
+  insert into public.miembros(negocio_id, user_id, nombre, rol) values (v_id, auth.uid(), trim(p_nombre), 'admin');
+  insert into public.registros values (v_id, 'neg', jsonb_build_object('t','n','nom',trim(p_negocio),'logo',''), false, 1);
+  return v_id;
+end $$;
+
+create or replace function public.pv_invitar(p_negocio uuid, p_nombre text, p_rol text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare v_cod text := replace(gen_random_uuid()::text, '-', '');
+begin
+  if not exists (select 1 from public.miembros where negocio_id = p_negocio and user_id = auth.uid() and activo and rol = 'admin')
+    then raise exception 'Solo el administrador puede invitar'; end if;
+  if exists (select 1 from public.miembros where negocio_id = p_negocio and activo and lower(nombre) = lower(trim(p_nombre)))
+    then raise exception 'Ya hay un usuario con ese nombre'; end if;
+  insert into public.invitaciones(codigo, negocio_id, nombre, rol) values (v_cod, p_negocio, trim(p_nombre), p_rol);
+  return v_cod;
+end $$;
+
+create or replace function public.pv_unirse(p_codigo text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare i public.invitaciones;
+begin
+  if auth.uid() is null then raise exception 'Inicia sesión'; end if;
+  update public.invitaciones set usada = true
+    where codigo = p_codigo and not usada and vence > now() returning * into i;
+  if not found then raise exception 'La invitación no existe, ya se usó o venció'; end if;
+  if exists (select 1 from public.miembros where negocio_id = i.negocio_id and user_id = auth.uid() and activo)
+    then raise exception 'Ya perteneces a este negocio'; end if;
+  insert into public.miembros(negocio_id, user_id, nombre, rol) values (i.negocio_id, auth.uid(), i.nombre, i.rol)
+    on conflict (negocio_id, user_id) do update set nombre = excluded.nombre, rol = excluded.rol, permisos = '{}', activo = true;
+  return i.negocio_id;
+end $$;
+
+-- Aplica una operación. Devuelve null si se aceptó, o el motivo del rechazo.
+create or replace function public.pv_aplicar(p_neg uuid, yo public.miembros, o jsonb) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  k text := o->>'k'; v_id text := o->>'id'; d jsonb := o->'d'; r public.registros; hay boolean; vivo boolean;
+  v bigint; t text; n numeric; resta numeric;
+begin
+  if k in ('miembro','baja') then
+    if yo.rol <> 'admin' then return 'Solo el administrador cambia usuarios'; end if;
+    if v_id::uuid = auth.uid() then return 'No puedes cambiar tu propio usuario'; end if;
+    if k = 'baja' then update public.miembros set activo = false where negocio_id = p_neg and user_id = v_id::uuid;
+    else update public.miembros set permisos = coalesce(o->'perm','{}') where negocio_id = p_neg and user_id = v_id::uuid; end if;
+    return null;
+  end if;
+  if v_id is null or v_id !~ '^\w{1,60}$' then return 'Registro no válido'; end if;
+  select * into r from public.registros where negocio_id = p_neg and id = v_id;
+  hay := found; vivo := hay and not r.borrado;
+  t := case when hay then r.datos->>'t' else d->>'t' end;
+
+  if k = 'mov' then
+    n := (o->>'n')::numeric;
+    if not vivo or t <> 'p' then return 'El producto ya no existe'; end if;
+    if n > 0 and not (public.pv_puede(yo,'inv') or public.pv_puede(yo,'gas') or public.pv_puede(yo,'fin'))
+      then return 'Sin permiso para subir existencias'; end if;
+    -- Movimiento que regresa mercancía de algo borrado: solo cuenta la primera vez.
+    if o ? 'ref' and not exists (select 1 from public.registros where negocio_id = p_neg and id = o->>'ref' and not borrado)
+      then return null; end if;
+    d := jsonb_set(r.datos, '{s}', to_jsonb(coalesce((r.datos->>'s')::numeric, 0) + n));
+    insert into public.movimientos(negocio_id, op, producto, cantidad, user_id) values (p_neg, o->>'op', v_id, n, auth.uid());
+
+  elsif k = 'set' then
+    if d is null or jsonb_typeof(d) <> 'object' or d->>'t' is distinct from t then return 'Registro no válido'; end if;
+    if t = 'v' then
+      if vivo and not public.pv_puede(yo,'fin') then return 'Sin permiso para cambiar ventas'; end if;
+      if hay and r.borrado and yo.rol <> 'admin' then return 'Esa venta fue borrada'; end if;
+      if not vivo then
+        if d ? 'entrega' then if not public.pv_puede(yo,'enc') then return 'Sin permiso para encargos'; end if;
+        elsif d->>'pago' = 'Fiado' and not public.pv_puede(yo,'fiado') then return 'Sin permiso para vender fiado'; end if;
+        if yo.rol <> 'admin' then d := d || jsonb_build_object('vendedor', yo.nombre); end if;
+      end if;
+    elsif t = 'p' then
+      if not (public.pv_puede(yo,'inv') or (vivo and public.pv_puede(yo,'gas'))) then return 'Sin permiso para cambiar productos'; end if;
+      -- La existencia solo cambia con movimientos, para que dos cajas no se pisen.
+      d := d || jsonb_build_object('s', case when vivo then coalesce((r.datos->>'s')::numeric,0) else 0 end);
+    elsif t = 'g' then if not public.pv_puede(yo,'gas') then return 'Sin permiso para gastos'; end if;
+    elsif t = 'c' then if not public.pv_puede(yo,'fin') then return 'Sin permiso para corte de caja'; end if;
+    elsif t = 'l' then null; -- directorio de clientes: lo usan todos
+    elsif t in ('k','m','n') then if yo.rol <> 'admin' then return 'Solo el administrador puede hacer eso'; end if;
+    else return 'Registro no válido'; end if;
+
+  elsif k = 'abono' then
+    if not public.pv_puede(yo,'fin') then return 'Sin permiso para abonos'; end if;
+    if not vivo or t <> 'v' then return 'La cuenta ya no existe'; end if;
+    select (r.datos->>'total')::numeric - coalesce(sum((x->>'monto')::numeric),0) into resta
+      from jsonb_array_elements(coalesce(r.datos->'abonos','[]')) x;
+    n := least((o->'a'->>'monto')::numeric, resta);
+    if n is null or n <= 0 then return 'Esa cuenta ya estaba pagada'; end if;
+    d := jsonb_set(r.datos, '{abonos}', coalesce(r.datos->'abonos','[]') || jsonb_build_array(o->'a' || jsonb_build_object('monto', n)));
+
+  elsif k = 'entregar' then
+    if not public.pv_puede(yo,'enc') then return 'Sin permiso para encargos'; end if;
+    if not vivo or t <> 'v' then return 'El encargo ya no existe'; end if;
+    d := r.datos || '{"entregado":true}';
+
+  elsif k = 'del' then
+    if not vivo then return null; end if;
+    if not (case t when 'v' then public.pv_puede(yo,'fin') when 'c' then public.pv_puede(yo,'fin')
+      when 'p' then public.pv_puede(yo,'inv') when 'g' then public.pv_puede(yo,'gas') when 'l' then true else yo.rol = 'admin' end)
+      then return 'Sin permiso para borrar'; end if;
+    d := r.datos;
+  else return 'Operación desconocida'; end if;
+
+  update public.negocios set version = version + 1 where id = p_neg returning version into v;
+  insert into public.registros values (p_neg, v_id, d, k = 'del', v)
+    on conflict (negocio_id, id) do update set datos = excluded.datos, borrado = excluded.borrado, version = excluded.version;
+  return null;
+exception when invalid_text_representation or numeric_value_out_of_range or check_violation then
+  return 'Dato no válido';
+end $$;
+
+-- Sube los cambios de un equipo y le entrega lo nuevo de los demás.
+create or replace function public.pv_sincronizar(p_negocio uuid, p_desde bigint, p_ops jsonb default '[]') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare yo public.miembros; o jsonb; motivo text; malas jsonb := '[]'; regs jsonb; hasta bigint; tope bigint; c int;
+begin
+  -- Este bloqueo pone en fila a las cajas del mismo negocio (no a las de otros).
+  if jsonb_array_length(p_ops) > 0 then perform 1 from public.negocios where id = p_negocio for update;
+  else perform 1 from public.negocios where id = p_negocio for share; end if;
+  select * into yo from public.miembros where negocio_id = p_negocio and user_id = auth.uid() and activo;
+  if not found then raise exception 'SIN_ACCESO'; end if;
+  if jsonb_array_length(p_ops) > 1000 then raise exception 'Demasiados cambios juntos'; end if;
+
+  for o in select value from jsonb_array_elements(p_ops) loop
+    if coalesce(o->>'op','') = '' then continue; end if;
+    insert into public.operaciones(negocio_id, op, user_id) values (p_negocio, o->>'op', auth.uid()) on conflict do nothing;
+    if not found then continue; end if;
+    motivo := public.pv_aplicar(p_negocio, yo, o);
+    if motivo is not null then malas := malas || jsonb_build_array(jsonb_build_object('op', o->>'op', 'id', o->>'id', 'motivo', motivo)); end if;
+  end loop;
+
+  select version into tope from public.negocios where id = p_negocio;
+  select count(*), max(version), coalesce(jsonb_agg(jsonb_build_object('id', id, 'd', case when borrado or oculto then null else datos end) order by version), '[]')
+    into c, hasta, regs
+    from (select id, datos, borrado, version,
+            (datos->>'t' = 'g' and not public.pv_puede(yo,'gas') and not public.pv_puede(yo,'fin'))
+            or (datos->>'t' = 'c' and not public.pv_puede(yo,'fin')) as oculto
+          from public.registros where negocio_id = p_negocio and version > p_desde order by version limit 1000) x;
+  return jsonb_build_object(
+    'version', case when c = 1000 then hasta else tope end, 'mas', c = 1000, 'registros', regs, 'rechazadas', malas,
+    'yo', jsonb_build_object('id', yo.user_id, 'n', yo.nombre, 'rol', yo.rol, 'perm', yo.permisos),
+    'miembros', (select coalesce(jsonb_agg(jsonb_build_object('id', user_id, 'n', nombre, 'rol', rol, 'perm', permisos)), '[]')
+       from public.miembros where negocio_id = p_negocio and activo and (yo.rol = 'admin' or user_id = auth.uid())));
+end $$;
+
+revoke all on function public.pv_puede(public.miembros,text), public.pv_mis_negocios(), public.pv_crear_negocio(text,text),
+  public.pv_invitar(uuid,text,text), public.pv_unirse(text), public.pv_aplicar(uuid,public.miembros,jsonb),
+  public.pv_sincronizar(uuid,bigint,jsonb) from public, anon, authenticated;
+grant usage on schema public to authenticated;
+grant execute on function public.pv_mis_negocios(), public.pv_crear_negocio(text,text), public.pv_invitar(uuid,text,text),
+  public.pv_unirse(text), public.pv_sincronizar(uuid,bigint,jsonb) to authenticated;
+notify pgrst, 'reload schema';

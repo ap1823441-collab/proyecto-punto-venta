@@ -1,0 +1,6 @@
+#entrada{max-width:420px;margin:40px auto}#entrada[hidden]{display:none}.ancho{display:block;width:100%;margin:8px 0;padding:14px}
+#entrada label{display:block;margin:8px 0}textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+#nav button{min-width:0;font-size:.72rem;padding:8px 0}#lespera{margin-top:8px}
+[hidden]{display:none!important}
+button.go small,button.on small{color:inherit}
+@media(min-width:900px){main{max-width:1200px}section:not(#vender){max-width:860px;margin:auto}}

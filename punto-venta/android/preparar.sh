@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Crea el proyecto de Android y le agrega la impresión, el ícono y el número de versión.
+set -euo pipefail
+npx cap add android
+A=android-app/app/src/main
+cp android/MainActivity.java android/ImpresoraPlugin.java "$A/java/mx/palomina/pos/"
+for d in "$A"/res/mipmap-*dpi; do cp recursos/icon-chico.png "$d/ic_launcher.png"; cp recursos/icon-chico.png "$d/ic_launcher_round.png"; cp recursos/icon-frente.png "$d/ic_launcher_foreground.png"; done
+# Permisos de impresoras y visibilidad de WhatsApp (Android 11 o superior la exige).
+python3 - "$A/AndroidManifest.xml" <<'P'
+import sys
+f = sys.argv[1]; s = open(f).read()
+s = s.replace('</manifest>', """
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+    </queries>
+</manifest>""")
+open(f, 'w').write(s)
+P
+sed -i -E "s/versionCode [0-9]+/versionCode ${1:-1}/; s/versionName \"[^\"]*\"/versionName \"1.1.${1:-1}\"/" android-app/app/build.gradle
+npx cap sync android
