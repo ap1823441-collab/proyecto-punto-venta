@@ -1,0 +1,9 @@
+#entrada{max-width:420px;margin:40px auto}#entrada[hidden]{display:none}.ancho{display:block;width:100%;margin:8px 0;padding:14px}
+#entrada label{display:block;margin:8px 0}textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+#nav button{min-width:0;font-size:.72rem;padding:8px 0}#lespera{margin-top:8px}
+#visor{background:#8c96ab;border-radius:12px;padding:12px;overflow:auto;height:60vh;text-align:center}#visor .hoja{display:inline-block;background:#fff;box-shadow:0 2px 12px #0006;overflow:hidden;text-align:left}
+#visor iframe{border:0;background:#fff;transform-origin:0 0;display:block}#visor iframe.pdf{width:100%;height:100%}
+#impr .dos{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}@media(min-width:900px){main{max-width:1200px}#impr .dos{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}section:not(#impr):not(#vender){max-width:860px;margin:auto}}
+#ibtn{background:#137a3d;border-color:#137a3d;color:#fff;width:100%;font-size:1.25rem;min-height:60px;margin-top:10px}
+[hidden]{display:none!important}
+button.go small,button.on small{color:inherit}
