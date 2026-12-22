@@ -159,4 +159,4 @@ jobs:
         run: |
           PREVIA=(); if [ "$(cat prueba/funciones.txt)" != si ]; then PREVIA=(--prerelease); echo "::warning::Alguna prueba de funciones falló. Se publica como versión previa."; fi
           { echo "APK Release firmado de PALOMINA POS. Descarga PALOMINA-POS.apk en tu celular y ábrelo."; echo; cat prueba/resultado.md; echo; echo "SHA-256:"; cat apk/PALOMINA-POS.apk.sha256; } > notas.md
-          gh release create "${PREVIA[@]}" "android-v1.2.${{ github.run_number }}" apk/PALOMINA-POS.apk apk/PALOMINA-POS.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "${{ needs.preparar.outputs.sha }}" --title "PALOMINA POS Android 1.2.${{ github.run_number }}" --notes-file notas.md
+          gh release create "${PREVIA[@]}" "android-v1.3.${{ github.run_number }}" apk/PALOMINA-POS.apk apk/PALOMINA-POS.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "${{ needs.preparar.outputs.sha }}" --title "PALOMINA POS Android 1.3.${{ github.run_number }}" --notes-file notas.md

@@ -17,6 +17,8 @@ async function guardarLocal(){const ids=[...sucios];sucios.clear();if(ids.length
 async function enLote(f){pausa=true;if(modo==="nube")Nube.lote(true);try{await f()}finally{pausa=false;try{if(modo==="nube")await Nube.lote(false);else await guardarLocal()}catch(e){falloGuardar(e)}render()}}
 // Bitácora: quién hizo qué. No se edita ni se borra.
 const anotar=(acc,txt,mas={})=>put(uid("b"),{t:"b",f:Date.now(),u:yo?yo.n:"",acc,txt,...mas});
+// Historial de costo y precio de cada producto. Solo se agrega.
+const historia=(pid,a,b,mot)=>{const x={ca:+a?.costo||0,cn:+b.costo||0,pa:+a?.precio||0,pn:+b.precio||0};if(x.ca!==x.cn||x.pa!==x.pn)put(uid("h"),{t:"h",f:Date.now(),pid,...x,mot,u:yo?yo.n:""})};
 const row=(txt,der,btn="")=>`<div class="r"><span>${txt}</span><span>${der}</span>${btn}</div>`;
 const del=id=>`<button data-del="${id}">${arm===id?"¿Seguro?":"Borrar"}</button>`;
 const pr=(id,q)=>D[id].may&&D[id].mq&&q>=D[id].mq?D[id].may:D[id].precio;
@@ -55,7 +57,7 @@ const porN=(a,b)=>a.n.localeCompare(b.n);
 // Solo se dibuja la pantalla que está abierta.
 let sec="vender";
 const PINTA={inicio:()=>pintaInicio(),vender(){pintaVender();cajas();extras();mas();clientes();resumen();ofertas();puntosUI()},inv(){pintaProductos();cajas();extras();mas()},gas(){compras();pintaGastos();pintaCompras()},
- clie:()=>pintaClientes(),fin(){finanzas(all("p"));cajas();extras();mas();clientes();resumen();pintaCaja()},rep:()=>pintaReportes(),impr:()=>pintaImpr(),cajas:()=>pintaConfig()};
+ prec:()=>pintaPrec(),clie:()=>pintaClientes(),fin(){finanzas(all("p"));cajas();extras();mas();clientes();resumen();pintaCaja()},rep:()=>pintaReportes(),impr:()=>pintaImpr(),cajas:()=>pintaConfig()};
 function render(){if(pausa)return;TC={};marca();acceso();if(yo&&D[yo.id]){avisos();PINTA[sec]?.();if(ver&&sec==="vender")$("cobrar").disabled=$("genc").disabled=true}}
 function periodo(){const n=+$("per").value;if(!n)return 0;const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-n+1);return+d}
 function finanzas(P){
@@ -103,14 +105,18 @@ document.addEventListener("click",e=>{
  if(d.del){const id=d.del,x=D[id];if(arm!==id){arm=id;render();return}arm=null;
   enLote(()=>{const q={v:"Canceló venta",p:"Borró producto",g:"Borró gasto",c:"Borró corte",k:"Borró paquete",u:"Quitó usuario",l:"Borró cliente",r:"Borró proveedor",o:"Borró orden",j:"Borró movimiento de caja"}[x.t];if(q)anotar(q,x.t==="v"?m(x.total)+": "+x.items.map(i=>i.q+" "+i.n).join(", ")+(x.cliente?" · "+x.cliente:"")+" · del "+new Date(x.f).toLocaleString("es-MX"):[x.n||x.concepto||"",x.monto?m(x.monto):""].join(" "));refBaja=id;if(x.t==="v"&&x.items)mover(x.items,1);if(x.pid)mover([{id:x.pid,q:x.q}],-1);refBaja=null;
   delete cart[id];return put(id,null)})}});
-function limpiar(){edit=null;pmenor=false;pimg=null;$("pimgf").value="";$("pmsg").textContent="";$("ptit").textContent="Nuevo producto";["pn","pc","pco","pp","ps","pmay","pmq","pcat","pg","psug","pro","pini","pfin","psku"].forEach(i=>$(i).value="");$("pm").value=3;$("pt").value=""}
+function limpiar(){edit=null;pmenor=false;pimg=null;pfid=null;pdup="";$("pimgf").value="";$("pmsg").textContent="";$("ptit").textContent="Nuevo producto";["pn","pc","pco","pp","ps","pmay","pmq","pcat","pg","psug","pro","pini","pfin","psku"].forEach(i=>$(i).value="");$("pm").value=3;$("pt").value=""}
 $("limpiar").onclick=limpiar;
 $("gprod").onclick=()=>{const n=$("pn").value.trim(),c=$("pc").value.trim(),sku=$("psku").value.trim(),falla=t=>{$("pmsg").textContent="⚠️ "+t};if(!n||!num("pp"))return falla("Falta nombre o precio de venta.");
- const otro=all("p").find(p=>p.id!==edit&&((c&&p.c===c)||(sku&&p.sku===sku)));if(otro)return falla(`Ese código ya lo usa «${otro.n}».`);if(num("pp")<num("pco")&&!pmenor){pmenor=true;return falla("Lo venderías más barato de lo que te cuesta. Toca Guardar otra vez para confirmar.")}pmenor=false;
- const a=edit?D[edit]:null,d={...(a||{}),t:"p",n,c,sku,costo:num("pco"),precio:num("pp"),s:$("pt").value?0:Math.floor(num("ps")),min:num("pm"),serv:!!$("pt").value,may:num("pmay"),mq:num("pmq"),cat:$("pcat").value.trim(),sug:$("psug").value.trim(),pro:$("pro").value,pini:$("pini").value,pfin:$("pfin").value,img:pimg??a?.img??""},id=edit||uid("p");
- enLote(()=>{put(id,d);if(d.s!==(a?.s||0))anotar(a?"Ajuste de inventario":"Existencia inicial",`${n}: ${a?.s||0} → ${d.s}`,{pid:id,q:d.s-(a?.s||0),mot:a?"Edición del producto":"Alta"});if(a&&(a.precio!==d.precio||a.costo!==d.costo))anotar("Cambio de precio",`${n}: ${m(a.precio)} → ${m(d.precio)}`,{pid:id})});limpiar();$("pmsg").textContent="✅ Guardado: "+n;$("dprod").open=false};
-let pmenor=false,pimg=null;
-$("pimgf").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const b=await createImageBitmap(f),c=document.createElement("canvas");c.width=c.height=160;const k=Math.min(160/b.width,160/b.height),x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,160,160);x.drawImage(b,(160-b.width*k)/2,(160-b.height*k)/2,b.width*k,b.height*k);pimg=c.toDataURL("image/jpeg",.8);$("pmsg").textContent="Foto lista. Toca Guardar."}catch(x){$("pmsg").textContent="⚠️ No pude abrir esa foto."}};
+ const otro=all("p").find(p=>p.id!==edit&&((c&&p.c===c)||(sku&&p.sku===sku)));if(otro)return falla(`Ese código ya lo usa «${otro.n}».`);const pare=!edit&&pdup!==n&&Precios.indice(all("p").map(p=>({id:p.id,n:p.n}))).repetidos({n})[0];if(pare&&pare.p>=.9){pdup=n;return falla(`Se parece a «${pare.x.n}», que ya tienes. Si es otro producto, toca Guardar otra vez.`)}
+ if(num("pp")<num("pco")&&!pmenor){pmenor=true;return falla("Lo venderías más barato de lo que te cuesta. Toca Guardar otra vez para confirmar.")}pmenor=false;
+ const a=edit?D[edit]:null,d={...(a||{}),t:"p",n,c,sku,costo:num("pco"),precio:num("pp"),s:$("pt").value?0:Math.floor(num("ps")),min:num("pm"),serv:!!$("pt").value,may:num("pmay"),mq:num("pmq"),cat:$("pcat").value.trim(),sug:$("psug").value.trim(),pro:$("pro").value,pini:$("pini").value,pfin:$("pfin").value,img:pimg??a?.img??""},id=edit||uid("p"),fid=pfid;
+ // Solo un administrador cambia precios de productos que ya existen; los demás dejan una propuesta.
+ let prop=0;if(a&&D[yo.id].rol!=="admin"&&(d.precio!==a.precio||(d.may||0)!==(a.may||0))){prop=d.precio!==a.precio?d.precio:-1;d.precio=a.precio;d.may=a.may}
+ enLote(()=>{put(id,d);historia(id,a,d,a?"Edición del producto":"Alta");if(prop>0)put(uid("x"),{t:"x",pid:id,precio:prop,antes:a.precio,costo:d.costo,mot:"Edición del producto",f:Date.now(),u:yo.n,est:"pend"});if(fid&&D[fid])put(fid,{...D[fid],pid:id});if(d.s!==(a?.s||0))anotar(a?"Ajuste de inventario":"Existencia inicial",`${n}: ${a?.s||0} → ${d.s}`,{pid:id,q:d.s-(a?.s||0),mot:a?"Edición del producto":"Alta"});if(a&&(a.precio!==d.precio||a.costo!==d.costo))anotar("Cambio de precio",`${n}: ${m(a.precio)} → ${m(d.precio)}`,{pid:id})});limpiar();$("pmsg").textContent=prop>0?"✅ Guardado. El precio nuevo espera la aprobación de un administrador.":prop?"✅ Guardado. El precio de mayoreo solo lo cambia un administrador.":"✅ Guardado: "+n;$("dprod").open=false};
+let pmenor=false,pimg=null,pfid=null,pdup="";
+async function achicar(f){const b=await createImageBitmap(f),c=document.createElement("canvas");c.width=c.height=160;const k=Math.min(160/b.width,160/b.height),x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,160,160);x.drawImage(b,(160-b.width*k)/2,(160-b.height*k)/2,b.width*k,b.height*k);return c.toDataURL("image/jpeg",.8)}
+$("pimgf").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{pimg=await achicar(f);$("pmsg").textContent="Foto lista. Toca Guardar."}catch(x){$("pmsg").textContent="⚠️ No pude abrir esa foto."}};
 $("ggas").onclick=()=>{const n=$("gc").value.trim(),monto=num("gm");if(!n||!monto)return;put(uid("g"),{t:"g",n,monto,tipo:$("gt").value,f:Date.now(),caja:$("gcaja").checked,u:yo?yo.n:""});$("gc").value=$("gm").value=""};
 // Cada ticket nace con su número: aunque la app se cierre al cobrar, la misma venta no se registra dos veces.
 let vid=uid("v"),cobrando=false;
@@ -142,19 +148,19 @@ $("gimp").onclick=async()=>{let k=0,mal=0;const lineas=$("imp").value.split("\n"
  await enLote(async()=>{for(const l of lineas){const [n,co,p,s,c,cat]=l.split(/\t|;/).map(x=>x.trim()),val=x=>Math.max(0,parseFloat(String(x||"").replace(/[$, ]/g,""))||0);
   if(!n||!val(p)){mal++;continue}
   const ya=all("p").find(x=>x.n.toLowerCase()===n.toLowerCase()),{id,...ant}=ya||{};
-  k++;await put(id||uid("p"),{min:3,...ant,t:"p",n,c:c||ant.c||"",costo:val(co),precio:val(p),s:Math.floor(val(s)),cat:cat||ant.cat||""})}});
+  k++;const pid=id||uid("p"),pre=ya&&D[yo.id].rol!=="admin"?ya.precio:val(p);historia(pid,ya,{costo:val(co),precio:pre},"Carga desde Excel");await put(pid,{min:3,...ant,t:"p",n,c:c||ant.c||"",costo:val(co),precio:pre,s:Math.floor(val(s)),cat:cat||ant.cat||""})}});
  $("imsg").textContent=k+" cargados"+(mal?", "+mal+" líneas sin nombre o precio":"");if(!mal)$("imp").value=""};
 function compras(){const s=$("xp").value,P=all("p").filter(p=>!p.serv).sort((a,b)=>a.n.localeCompare(b.n));
  $("xp").innerHTML=P.map(p=>`<option value="${p.id}">${esc(p.n)}</option>`).join("");if(P.some(p=>p.id===s))$("xp").value=s;
  $("gcom").disabled=!listo||!P.length;$("rest").disabled=!listo}
 // Entra mercancía: sube existencias, promedia el costo y anota el gasto. Devuelve los cambios dentro del lote actual.
-function recibir(id,q,monto,prov,mas={}){const p=D[id],antes=Math.max(0,p.s);put(id,{...p,s:p.s+q,costo:Math.round((antes*(p.costo||0)+monto)/(antes+q)*100)/100});return put(uid("g"),{t:"g",n:q+" "+p.n,prov,monto,tipo:"Compra de mercancía",f:Date.now(),pid:id,q,u:yo?yo.n:"",...mas})}
+function recibir(id,q,monto,prov,mas={}){const p=D[id],antes=Math.max(0,p.s);const nv={...p,s:p.s+q,costo:Math.round((antes*(p.costo||0)+monto)/(antes+q)*100)/100};put(id,nv);historia(id,p,nv,"Compra"+(prov?" a "+prov:""));return put(uid("g"),{t:"g",n:q+" "+p.n,prov,monto,tipo:"Compra de mercancía",f:Date.now(),pid:id,q,u:yo?yo.n:"",...mas})}
 $("gcom").onclick=()=>{const id=$("xp").value,p=D[id],q=Math.floor(num("xq")),monto=num("xt");if(!p||!q||!monto){$("xmsg").textContent="Elige producto y escribe piezas y total.";return}
  enLote(()=>recibir(id,q,monto,$("xn").value.trim(),{caja:$("xcaja").checked}));$("xq").value=$("xt").value="";$("xmsg").textContent="✅ Compra registrada."};
 $("resp").onclick=async()=>{try{await dl.save({filename:"respaldo-palomina-"+new Date().toISOString().slice(0,10)+".json",data:JSON.stringify(Object.fromEntries(Object.entries(D).filter(([,d])=>modo!=="nube"||d.t!=="u")))});localStorage.setItem("pv.respaldo",Date.now());$("rmsg").textContent="✅ Respaldo descargado.";render()}catch(e){}};
 $("rest").onchange=async e=>{const archivo=e.target.files[0];if(!archivo)return;
- try{const datos=Object.entries(JSON.parse(await archivo.text())).filter(([id,d])=>/^\w+$/.test(id)&&d&&/^[pvgkmcnlabjro]$/.test(d.t));
-  const limpio=(k,v)=>["costo","precio","s","min","may","mq","monto","total","dif","f","v","q","fondo","contado","esp"].includes(k)?Number(v)||0:v;
+ try{const datos=Object.entries(JSON.parse(await archivo.text())).filter(([id,d])=>/^\w+$/.test(id)&&d&&/^[pvgkmcnlabjrofqihx]$/.test(d.t)).sort((a,b)=>(b[1].t==="f")-(a[1].t==="f"));
+  const limpio=(k,v)=>["costo","precio","s","min","may","mq","monto","total","dif","f","v","q","fondo","contado","esp","psug","pmin","pmay","pa","pn","ca","cn"].includes(k)?Number(v)||0:v;
   await enLote(async()=>{for(const [id,d] of datos)await put(id,JSON.parse(JSON.stringify(d),limpio))});
   await anotar("Respaldo","Recuperó "+datos.length+" registros");$("rmsg").textContent="Se recuperaron "+datos.length+" registros."}
  catch(x){$("rmsg").textContent="Ese archivo no es un respaldo válido."}e.target.value=""};
@@ -187,16 +193,16 @@ function resumen(){const C=[...new Set(all("p").map(p=>p.cat).filter(Boolean))].
  $("wres").innerHTML=`<h2>Resumen del día</h2><a style="color:var(--blue)" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(txt)}">Enviar resumen por WhatsApp</a>`}
 $("pg").oninput=()=>{if(num("pco")&&$("pg").value)$("pp").value=(num("pco")*(1+num("pg")/100)).toFixed(2)};
 let yo=null,ver=null,recuperar=false;
-const FUN=[["desc","Dar descuentos"],["fiado","Vender fiado"],["enc","Encargos"],["paq","Vender paquetes"],["clie","Clientes"],["inv","Productos e inventario"],["gas","Compras y gastos"],["fin","Finanzas y corte de caja"],["impr","Imprimir"]];
+const FUN=[["desc","Dar descuentos"],["fiado","Vender fiado"],["enc","Encargos"],["paq","Vender paquetes"],["clie","Clientes"],["inv","Productos, inventario y precios"],["gas","Compras y gastos"],["fin","Finanzas y corte de caja"],["impr","Imprimir"]];
 const puede=(u,k)=>u.rol==="admin"||(u.perm?.[k]??!["inv","gas","fin"].includes(k));
-const TIT={inicio:"Panel principal",vender:"Punto de venta",inv:"Productos e inventario",gas:"Compras y gastos",clie:"Clientes",fin:"Finanzas y caja",impr:"Impresión",rep:"Reportes",cajas:"Configuración"};
+const TIT={inicio:"Panel principal",vender:"Punto de venta",inv:"Productos e inventario",prec:"Precios y proveedores",gas:"Compras y gastos",clie:"Clientes",fin:"Finanzas y caja",impr:"Impresión",rep:"Reportes",cajas:"Configuración"};
 function ir(t,sub){sec=t;document.querySelectorAll("main section,#nav [data-t]").forEach(x=>x.classList.remove("on"));document.querySelectorAll(`#nav [data-t="${t}"]`).forEach(b=>{b.classList.add("on")});document.querySelectorAll("#nav [data-t]").forEach(b=>b.classList.contains("on")?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));$(t).classList.add("on");$("ptitulo").textContent=TIT[t];document.body.classList.remove("masnav");if(sub)subir(t,sub);scrollTo(0,0);render()}
-function subir(g,s){const S=$(g);S.querySelectorAll("[data-sub]").forEach(b=>{const on=b.dataset.sub===s;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});S.querySelectorAll("[data-panel]").forEach(p=>p.hidden=p.dataset.panel!==s)}
+function subir(g,s){const S=$(g);S.querySelectorAll("[data-sub]").forEach(b=>{const on=b.dataset.sub===s;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on);if(on){const p=b.parentNode;p.scrollLeft=b.offsetLeft-p.offsetLeft-(p.clientWidth-b.offsetWidth)/2}});S.querySelectorAll("[data-panel]").forEach(p=>p.hidden=p.dataset.panel!==s)}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-sub]");if(b){subir(b.closest("section").id,b.dataset.sub);render()}const i=e.target.closest("[data-ir]");if(i)ir(...i.dataset.ir.split(":"))});
 function aplicar(){const U=all("u"),real=D[yo.id].rol==="admin";if(ver&&(!D[ver]||!real))ver=null;
  const u=D[ver||yo.id],admin=u.rol==="admin";
  $("quien").innerHTML=ver?`Vista de ${esc(u.n)} (no se puede cobrar) <button data-ver="">Salir de la vista</button>`:esc(u.n)+(admin?" (administrador)":" (cajero)");
- document.querySelectorAll("#nav [data-t]").forEach(b=>{const t=b.dataset.t;b.hidden=t==="cajas"?!admin:t==="rep"?!puede(u,"fin"):!["vender","inicio"].includes(t)&&!puede(u,t)});
+ document.querySelectorAll("#nav [data-t]").forEach(b=>{const t=b.dataset.t;b.hidden=t==="cajas"?!admin:t==="rep"?!puede(u,"fin"):t==="prec"?!puede(u,"inv"):!["vender","inicio"].includes(t)&&!puede(u,t)});
  const k=$("kn").closest(".f");[k,k.previousElementSibling,$("gpaq").parentNode,$("meta").parentNode,$("rest").closest(".box")].forEach(x=>x.hidden=!admin);
  $("desc").parentNode.hidden=!puede(u,"desc");if(!puede(u,"desc"))$("desc").value=0;
  $("pago").options[3].hidden=$("pago").options[3].disabled=!puede(u,"fiado");if(!puede(u,"fiado")&&$("pago").value==="Fiado")$("pago").value="Efectivo";
@@ -261,7 +267,7 @@ const negocio=()=>D.neg?.nom||"Mi papelería";
 let logoNuevo="";
 function marca(){document.querySelectorAll(".nneg").forEach(x=>x.textContent=negocio());$("nom").textContent=negocio();$("lneg").textContent=negocio();const l=D.neg?.logo||"";$("logo").hidden=!l;if(l.startsWith("data:image/"))$("logo").src=l;if(document.activeElement!==$("nneg"))$("nneg").value=D.neg?.nom||"";$("gneg").disabled=!listo}
 $("nlogo").onchange=async e=>{try{const i=await createImageBitmap(e.target.files[0]),k=Math.min(1,200/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);logoNuevo=c.toDataURL("image/png");$("nmsg").textContent="Imagen lista, toca Guardar."}catch(x){$("nmsg").textContent="No pude abrir esa imagen."}};
-$("gneg").onclick=()=>{put("neg",{t:"n",nom:$("nneg").value.trim(),logo:logoNuevo||D.neg?.logo||""});$("nmsg").textContent="Guardado."};
+$("gneg").onclick=()=>{put("neg",{...D.neg,t:"n",nom:$("nneg").value.trim(),logo:logoNuevo||D.neg?.logo||""});$("nmsg").textContent="Guardado."};
 $("buscar").oninput=render;$("desc").oninput=$("recibe").oninput=$("pago").onchange=$("per").onchange=$("mx1").oninput=$("mx2").oninput=$("mx3").oninput=$("bprod").oninput=$("fprod").onchange=$("bven").oninput=render;
 function poner(id,n){delete cart[id];for(let i=0;i<Math.min(n,5000)&&cabe(id);i++)cart[id]=(cart[id]||0)+1;render()}
 document.addEventListener("change",e=>{const id=e.target.dataset.cant;if(id)poner(id,Math.floor(+e.target.value)||0)});

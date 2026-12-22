@@ -1,7 +1,7 @@
 {
   "name": "palomina-pos-app",
   "productName": "PALOMINA POS",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Punto de venta para papelerías y otros negocios",
   "author": "PALOMINA POS",
   "private": true,

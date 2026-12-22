@@ -11,8 +11,8 @@ const Nube=(()=>{
  const todo=(n,e)=>new Promise((ok,no)=>{const r=db.transaction(n).objectStore(n).getAll(IDBKeyRange.bound([e],[e,[]]));r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
  const uno=e=>new Promise((ok,no)=>{const r=db.transaction("meta").objectStore("meta").get(e);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 
- async function pedir(ruta,datos,conSesion,metodo="POST"){
-  let r;const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
+ async function pedir(ruta,datos,conSesion,metodo="POST",ms=20000){
+  let r;const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
   try{r=await fetch(cfg.u+ruta,{method:metodo,signal:c.signal,headers:{apikey:cfg.k,"Content-Type":"application/json",...(conSesion?{Authorization:"Bearer "+(conSesion===true?ses.t:conSesion)}:{})},body:JSON.stringify(datos)})}
   catch(e){throw Object.assign(new Error("Sin conexión a internet"),{red:true})}finally{clearTimeout(t)}
   const j=await r.json().catch(()=>null);
@@ -101,6 +101,8 @@ const Nube=(()=>{
    await pedir("/rest/v1/rpc/pv_unirse",{p_codigo:c},j.access_token);sincronizar();return{codigo:""}},
   async cambiarClave(clave){await vigente();await pedir("/auth/v1/user",{password:clave},true,"PUT")},
   rpc,sincronizar,cambio,lote,
+  // Funciones que corren en el servidor (guardan claves que la app nunca ve).
+  async funcion(f,d){await vigente();return pedir("/functions/v1/"+f,{...d,negocio:neg},true,"POST",150000)},
   async abrir(id){await abrirDB();neg=id;guarda("pv.neg",id);const e=esp(),[r,q,mt]=[await todo("reg",e),await todo("cola",e),await uno(e)];
    base=Object.fromEntries(r.map(x=>[x.id,x.d]));Object.assign(base,mt?.miembros||{});version=mt?.version||0;info=mt?.info||null;
    cola=q.map(x=>({...x.o,n_:x.n}));D={};new Set([...Object.keys(base),...cola.map(o=>o.id)]).forEach(recalcular);

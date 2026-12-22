@@ -2,8 +2,8 @@
 /* Pantallas de panel, compras, clientes, caja, reportes, impresión y configuración. Los datos y reglas viven en app.js. */
 // ---------- Ventana de diálogo ----------
 let dlgOk=null,dlgFin=null;
-function dialogo({titulo,cuerpo,ok="Guardar",alOk=null,alCerrar=null,no="Cancelar"}){const d=$("dlg");if(d.open)d.close();$("dtit").textContent=titulo;$("dcu").innerHTML=cuerpo;$("derr").textContent="";$("dok").hidden=!alOk;$("dok").textContent=ok;$("dno").textContent=alOk?no:"Cerrar";dlgOk=alOk;dlgFin=alCerrar;d.showModal()}
-document.addEventListener("DOMContentLoaded",()=>{const d=$("dlg");d.addEventListener("close",()=>{const f=dlgFin;dlgFin=dlgOk=null;$("dcu").innerHTML="";f?.()});$("dx").onclick=$("dno").onclick=()=>d.close();
+function dialogo({titulo,cuerpo,ok="Guardar",alOk=null,alCerrar=null,no="Cancelar"}){const d=$("dlg");if(d.open){const f=dlgFin;dlgFin=null;d.close();f?.()}$("dtit").textContent=titulo;$("dcu").innerHTML=cuerpo;$("derr").textContent="";$("dok").hidden=!alOk;$("dok").textContent=ok;$("dno").textContent=alOk?no:"Cerrar";dlgOk=alOk;dlgFin=alCerrar;d.showModal()}
+document.addEventListener("DOMContentLoaded",()=>{const d=$("dlg");d.addEventListener("close",()=>{if(d.open)return;const f=dlgFin;dlgFin=dlgOk=null;$("dcu").innerHTML="";f?.()});$("dx").onclick=$("dno").onclick=()=>d.close();
  d.querySelector("form").onsubmit=async e=>{e.preventDefault();if(!dlgOk)return d.close();$("dok").disabled=true;try{const r=await dlgOk();if(typeof r==="string")$("derr").textContent=r;else d.close()}catch(x){$("derr").textContent=x.message}finally{$("dok").disabled=false}}});
 // ---------- Utilidades ----------
 const DIA=864e5,hoy0=()=>new Date().setHours(0,0,0,0),fdia=f=>{const d=new Date(f);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)},dedia=(t,fin)=>{const[a,b,c]=t.split("-").map(Number);return+new Date(a,b-1,c+(fin?1:0))},suma=(a,f)=>a.reduce((s,x)=>s+f(x),0),fh=f=>new Date(f).toLocaleString("es-MX",{dateStyle:"short",timeStyle:"short"}),pct=(a,b)=>b?Math.round((a-b)/b*100):null;
@@ -22,7 +22,7 @@ function listaAvisos(){const r=[],h=fdia(Date.now()),low=all("p").filter(p=>!p.s
  if(neg.length)r.push(["mal",`${neg.length} producto(s) con existencia negativa. Cuenta y ajusta.`,"inv:cat"]);if(low.length)r.push(["avi",`${low.length} producto(s) por acabarse`,yoPuede("inv")?"inv:sur":"vender"]);
  if(yoPuede("enc")){const e=all("v").filter(v=>v.entrega&&!v.entregado&&v.entrega<=h);if(e.length)r.push(["avi",`${e.length} encargo(s) para entregar hoy o atrasados`,"vender"])}
  if(D[yo.id].rol==="admin"&&!ver){const u=+localStorage.getItem("pv.respaldo")||0;if(all("v").length>5&&Date.now()-u>7*DIA)r.push([modo==="local"?"mal":"avi",u?"Hace más de 7 días que no descargas un respaldo":"Todavía no descargas ningún respaldo","cajas:dat"])}
- if(yoPuede("fin")&&turno()&&Date.now()-turno().f>20*36e5)r.push(["avi","La caja lleva más de 20 horas abierta","fin:caja"]);return r}
+ if(yoPuede("fin")&&turno()&&Date.now()-turno().f>20*36e5)r.push(["avi","La caja lleva más de 20 horas abierta","fin:caja"]);if(yoPuede("inv")){const A=alertas(),pp=A.filter(a=>a.x).length,pb=A.filter(a=>!a.x&&a.o<=3).length;if(pp&&D[yo.id].rol==="admin")r.push(["avi",`${pp} propuesta(s) de precio por aprobar`,"prec:aler"]);if(pb)r.push([A.some(a=>a.o===1)?"mal":"avi",`${pb} producto(s) con margen bajo o costo más alto`,"prec:aler"])}return r}
 function avisos(){const L=listaAvisos();$("navi").textContent=L.length||"";$("campana").setAttribute("aria-label",L.length+" avisos");if(!$("pavisos").hidden)$("pavisos").innerHTML="<h2>Avisos</h2>"+(L.map(([c,t,i])=>`<div class="r"><span>${esc(t)}</span><span class="chip ${c}">${c==="mal"?"Urgente":"Revisar"}</span><button data-ir="${i}">Ver</button></div>`).join("")||'<p class="vacio">Todo en orden.</p>')}
 
 // ---------- Inicio ----------

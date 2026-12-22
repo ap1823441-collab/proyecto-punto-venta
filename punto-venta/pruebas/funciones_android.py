@@ -192,6 +192,12 @@ def escaner():
     if not b: raise RuntimeError('Android no pidió permiso de cámara')
     adb('shell', 'input', 'tap', str(b[0]['x']), str(b[0]['y'])); esperar(txt='Acerca el código', seg=30); time.sleep(2); foto('IMG7'); directo(id='dno'); esperar(id='cobrar')
 
+def precios():
+    menu('Precios'); escribir('pq', 'libreta'); adb('shell', 'input', 'keyevent', '66'); esperar(txt='Todas las palabras'); directo(exacto='Investigar'); esperar(txt='Busca en tiendas'); foto('IMG8')
+    directo(txt='Mercado Libre'); time.sleep(4); f = adb('shell', 'dumpsys', 'window').split('mCurrentFocus')[1][:120]
+    if P in f: raise RuntimeError('El enlace de la tienda no abrió fuera de la app: ' + f)
+    adb('shell', 'am', 'force-stop', 'com.android.chrome'); abrir(); esperar(txt='Precios y proveedores'); arriba(); directo(exacto='Ver ficha'); directo(exacto='Calcular precio'); esperar(txt='Lo que te cuesta'); esperar(txt='Recomendado'); esperar(txt='$15.50')
+
 def archivos():
     boton('ci-cerrar') ; esperar(txt='Impresión'); menu('Configuración'); directo(exacto='Datos y respaldo'); tocar(id='rest'); paquete_visible('documentsui'); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()
 
@@ -221,7 +227,7 @@ def registro():
 if __name__ == '__main__' and 'unittest' not in sys.argv:
     adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0'); adb('shell', 'am', 'force-stop', P); time.sleep(2); adb('shell', 'pm', 'clear', P); time.sleep(3); adb('logcat', '-c'); abrir()
     for n, f in ([('Actualizar desde la versión 1.1.12 conserva los datos', actualizar)] if os.path.exists('anterior.apk') else []) + [('Crear administrador y entrar', lambda: entrar(True)), ('Alta de producto e inventario', producto), ('Venta descuenta inventario', venta),
-                 ('Los datos siguen tras cerrar la app', persistencia), ('Abrir caja, vender y cuadrar el efectivo', caja), ('Permiso y cámara del escáner', escaner), ('Impresión con la ventana de Android', imprimir), ('Archivo entregado a WhatsApp (receptor de prueba)', whatsapp), ('Impresión directa IPP por red', ipp), ('Impresión directa ESC/POS por red', termica), ('Abre el selector de archivos', archivos), ('La barra de estado se lee', barra), ('Sin errores críticos en Logcat', registro)]: prueba(n, f)
+                 ('Los datos siguen tras cerrar la app', persistencia), ('Abrir caja, vender y cuadrar el efectivo', caja), ('Permiso y cámara del escáner', escaner), ('Investigador de precios y calculadora', precios), ('Impresión con la ventana de Android', imprimir), ('Archivo entregado a WhatsApp (receptor de prueba)', whatsapp), ('Impresión directa IPP por red', ipp), ('Impresión directa ESC/POS por red', termica), ('Abre el selector de archivos', archivos), ('La barra de estado se lee', barra), ('Sin errores críticos en Logcat', registro)]: prueba(n, f)
     bien = all(o for _, o, _ in res)
     open('prueba/resultado.md', 'w').write('Pruebas en Android 14 virtual:\n\n' + '\n'.join(f"- {'✅' if o else '❌'} {n}{': ' + d if d else ''}" for n, o, d in res) + '\n- ⚪ No se prueban aquí: papel real, Bluetooth, USB, WhatsApp real y Supabase.\n')
     open('prueba/funciones.txt', 'w').write('si' if bien else 'no')
