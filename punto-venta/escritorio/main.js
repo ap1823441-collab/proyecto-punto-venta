@@ -1,5 +1,5 @@
 "use strict";
-const{app,BrowserWindow,ipcMain,shell,Menu,session,protocol,net,dialog,clipboard}=require("electron"),path=require("path"),fs=require("fs"),os=require("os"),{execFile}=require("child_process"),{pathToFileURL}=require("url"),red=require("./red"),mdns=require("./mdns");
+const{app,BrowserWindow,ipcMain,shell,Menu,session,protocol,net,dialog}=require("electron"),path=require("path"),fs=require("fs"),os=require("os"),{execFile}=require("child_process"),{pathToFileURL}=require("url"),red=require("./red"),mdns=require("./mdns");
 const WEB=path.join(__dirname,"..","web"),INICIO="palomina://app/index.html";let win;
 protocol.registerSchemesAsPrivileged([{scheme:"palomina",privileges:{standard:true,secure:true,supportFetchAPI:true,stream:true}}]);
 if(!app.requestSingleInstanceLock())app.quit();
@@ -22,9 +22,10 @@ async function enWindows(o){const pag=o.imagenes.map(x=>`<div><img src="data:ima
  try{await w.loadFile(t.f);const ac=!o.rollo&&o.w>o.h,a=Math.round((ac?o.h:o.w)*1000),b=Math.round((ac?o.w:o.h)*1000),dlg=o.dialogo||!o.impresora;
   return await new Promise((ok,no)=>w.webContents.print({silent:!dlg,...(o.impresora?{deviceName:o.impresora}:{}),printBackground:true,color:o.color,copies:o.copias,duplexMode:o.duplex,landscape:ac,margins:{marginType:"none"},pageSize:{width:a,height:b}},(bien,m)=>bien?ok("Windows recibió el trabajo. Revisa la impresora."+(o.tipo!=="normal"&&!dlg?" El tipo de papel se fija en Preferencias de la impresora.":"")):/cancel/i.test(m||"")?ok("Cancelaste la impresión."):no(new Error("Windows no aceptó el trabajo: "+(m||"revisa la impresora")))))}finally{if(!w.isDestroyed())w.destroy();t.borrar()}}
 async function enMac(o){if(o.dialogo||!o.impresora)return verPDF(o.pdf);const t=temporal("pdf",o.pdf);try{const s=await correr("/usr/bin/lp",["-d",o.impresora,"-n",String(o.copias),"-o",`media=Custom.${Math.min(o.w,o.h)}x${Math.max(o.w,o.h)}mm`,...(o.tipo!=="normal"?["-o","media-type="+o.tipo]:[]),"-o","print-quality="+o.cal,"-o","sides="+({longEdge:"two-sided-long-edge",shortEdge:"two-sided-short-edge"}[o.duplex]||"one-sided"),"-o","print-color-mode="+(o.color?"color":"monochrome"),"--",t.f]);return"El sistema recibió el trabajo"+(/\S+-\d+/.exec(s)?" "+/\S+-\d+/.exec(s)[0]:"")+". Revisa la impresora."}finally{setTimeout(t.borrar,60000)}}
-// Copia el archivo y comprueba con el propio programa que quedó en el portapapeles; si no, lo intenta con AppleScript.
-async function copiarMac(f){const u=pathToFileURL(f).href,nom=encodeURIComponent(path.basename(f)),esta=()=>{const t=clipboard.readBuffer("public.file-url").toString();return t.includes(path.basename(f))||t.includes(nom)||t.normalize("NFC").includes(encodeURI(path.basename(f)))},ver=[];
- for(let i=0;i<4;i++){try{if(i%2)await correr("/usr/bin/osascript",["-e","on run a","-e","set the clipboard to (POSIX file (item 1 of a))","-e","end run",f]);else clipboard.writeBuffer("public.file-url",Buffer.from(u))}catch(e){ver.push(e.message)}for(let k=0;k<8;k++){if(esta())return;await new Promise(r=>setTimeout(r,120))}ver.push(JSON.stringify(clipboard.availableFormats()))}console.warn("portapapeles:",ver.join(" | "));throw new Error("portapapeles")}
+// Mac: copia los archivos con el portapapeles del sistema (NSPasteboard) y comprueba que quedaron antes de darlo por hecho.
+const COPIA_MAC="ObjC.import('AppKit');function run(a){const l=$.NSMutableArray.alloc.init;a.forEach(f=>l.addObject($.NSURL.fileURLWithPath(f)));const p=$.NSPasteboard.generalPasteboard;p.clearContents;return String(p.writeObjects(l))}";
+async function copiarMac(l){const ver=[];for(let i=0;i<5;i++){try{if(i<4)await correr("/usr/bin/osascript",["-l","JavaScript","-e",COPIA_MAC,...l]);else await correr("/usr/bin/osascript",["-e","on run a","-e","set the clipboard to (POSIX file (item 1 of a))","-e","end run",l[0]]);
+   await new Promise(r=>setTimeout(r,200+i*300));const t=await correr("/usr/bin/osascript",["-e","POSIX path of (the clipboard as «class furl»)"]);if(path.basename(t.trim()).normalize("NFC")===path.basename(l[0]).normalize("NFC"))return;ver.push("quedó: "+t.trim())}catch(e){ver.push(e.message)}}throw new Error(ver.join(" | "))}
 const F={
  buscar:()=>mdns.buscar(),ipp:async d=>(await red.ipp(d.uri,Buffer.from(d.b64,"base64"),d.ms)).toString("base64"),tcp:async d=>(await red.tcp(d.host,Number(d.puerto)||9100,Buffer.from(d.b64,"base64"),d.lee)).toString("base64"),
  listar:async()=>(await win.webContents.getPrintersAsync()).map(p=>({name:p.name,displayName:p.displayName})),
@@ -34,7 +35,7 @@ const F={
  // Deja los archivos copiados para pegarlos en WhatsApp Desktop o Web. No se controla WhatsApp.
  async copiar({archivos}){const d=path.join(app.getPath("userData"),"enviar");fs.rmSync(d,{recursive:true,force:true});fs.mkdirSync(d,{recursive:true});const l=archivos.slice(0,10).map(a=>{const f=path.join(d,limpio(a.nombre));fs.writeFileSync(f,Buffer.from(a.b64,"base64"));return f});
   try{if(process.platform==="win32")await correr("powershell.exe",["-NoProfile","-STA","-Command","Set-Clipboard -LiteralPath ($env:PV_ARCHIVOS -split '\\|')"],{env:{...process.env,PV_ARCHIVOS:l.join("|")}});
-   else if(process.platform==="darwin")await copiarMac(l[0]);
-   if(l.length>1&&process.platform==="darwin")shell.showItemInFolder(l[0])}catch(e){shell.showItemInFolder(l[0]);throw new Error("No se pudo copiar el archivo. Se abrió su carpeta: arrástralo al chat de WhatsApp.")}return l}};
+   else if(process.platform==="darwin")await copiarMac(l);
+   }catch(e){console.warn("No se copió:",e.message);shell.showItemInFolder(l[0]);throw new Error("No se pudo copiar el archivo. Se abrió su carpeta: arrástralo al chat de WhatsApp.")}return l}};
 ipcMain.handle("pv",async(e,f,d)=>{if(!win||e.sender!==win.webContents||!Object.hasOwn(F,f))return{ok:false,error:"No permitido"};try{return{ok:true,v:await F[f](d||{})}}catch(x){return{ok:false,error:x.message}}});
 module.exports={F,ventana:()=>win};
