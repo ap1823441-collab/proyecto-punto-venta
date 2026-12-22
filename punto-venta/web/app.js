@@ -277,7 +277,7 @@ $("buscar").onkeydown=e=>{if(e.key!=="Enter")return;const x=e.target.value.trim(
 $("csv").onclick=async()=>{const q=s=>'"'+String(s).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
  const f=[["Fecha","Movimiento","Detalle","Monto","Costo"]].concat(all("v").map(v=>[new Date(v.f).toLocaleDateString("es-MX"),"Venta",v.items.map(i=>i.q+" "+i.n).join("; "),v.total,v.costo]),all("g").map(g=>[new Date(g.f).toLocaleDateString("es-MX"),g.tipo,g.n,g.monto,""]));
  try{await dl.save({filename:"cuentas-papeleria.csv",data:"\ufeff"+f.map(r=>r.map(q).join(",")).join("\n")})}catch(e){}};
-function preparar(txt){listo=true;$("estado").textContent=txt;render()}
+function preparar(txt){listo=true;$("lbtn").disabled=false;$("estado").textContent=txt;render()}
 const nativo=window.Capacitor?.Plugins?.Impresora;
 dl={save:async({filename,data})=>{if(nativo)return nativo.guardar({nombre:filename,b64:Salida.b64(new TextEncoder().encode(data))});const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}};
 $("csv").hidden=$("resp").hidden=false;
@@ -285,7 +285,7 @@ $("csv").hidden=$("resp").hidden=false;
 const Local=(()=>{let db;const abrir=()=>new Promise((ok,no)=>{if(db)return ok(db);const r=indexedDB.open("palomina-local",1);r.onupgradeneeded=()=>r.result.createObjectStore("reg",{keyPath:"id"});r.onsuccess=()=>ok(db=r.result);r.onerror=()=>no(r.error)});
  return{async todo(){await abrir();return new Promise((ok,no)=>{const r=db.transaction("reg").objectStore("reg").getAll();r.onsuccess=()=>ok(Object.fromEntries(r.result.map(x=>[x.id,x.d])));r.onerror=()=>no(r.error)})},
   async escribir(l){await abrir();return new Promise((ok,no)=>{const t=db.transaction("reg","readwrite",{durability:"strict"}),s=t.objectStore("reg");for(const[id,d]of l)d?s.put({id,d}):s.delete(id);t.oncomplete=()=>ok();t.onerror=t.onabort=()=>no(t.error)})}}})();
-async function usarLocal(){modo="local";localStorage.setItem("pv.modo","local");$("entrada").hidden=true;$("login").hidden=false;
+async function usarLocal(){modo="local";localStorage.setItem("pv.modo","local");$("entrada").hidden=true;$("login").hidden=false;$("lbtn").disabled=true;
  try{D=await Local.todo();const v=localStorage.getItem("pos");if(!Object.keys(D).length&&v){const a=JSON.parse(v)||{};await Local.escribir(Object.entries(a));D=await Local.todo();if(Object.keys(D).length!==Object.keys(a).length)throw new Error("migración incompleta")}navigator.storage?.persist?.()}
  catch(e){console.error(e);$("ltit").textContent="No se pudieron abrir los datos";$("lmsg").textContent="Cierra y vuelve a abrir la app. Tus datos anteriores no se borraron.";return}
  preparar("Solo este equipo")}

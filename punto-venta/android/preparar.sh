@@ -28,7 +28,9 @@ python3 - "$A/res/values" <<'P'
 import sys, os, re
 d = sys.argv[1]; f = d + '/styles.xml'; s = open(f).read()
 s, n = re.subn(r'(<style name="AppTheme.NoActionBarLaunch"[^>]*>)', r'\1\n        <item name="windowSplashScreenBackground">#070D1F</item>', s)
-print('estilo de arranque:', n); open(f, 'w').write(s)
+s, k = re.subn(r'(<style name="AppTheme[^"]*"[^>]*[^/]>)', r'\1\n        <item name="android:windowBackground">@color/fondo_marca</item>', s)
+s = s.replace('</resources>', '    <color name="fondo_marca">#070D1F</color>\n</resources>')
+assert n == 1 and k >= 2, (n, k); print(s); open(f, 'w').write(s)
 f = d + '/ic_launcher_background.xml'
 if os.path.exists(f): s = re.sub(r'#[0-9A-Fa-f]{6,8}', '#0B1430', open(f).read()); open(f, 'w').write(s)
 P
