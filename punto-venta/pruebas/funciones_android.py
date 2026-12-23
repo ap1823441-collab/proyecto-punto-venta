@@ -8,6 +8,7 @@ res = []
 def adb(*a):
     return subprocess.run(['adb', *a], capture_output=True, text=True, errors='replace', timeout=60).stdout
 
+visto = False
 def nodos(xml):
     r = []
     for n in ET.fromstring(xml).iter('node'):
@@ -23,6 +24,10 @@ def ver():
         if '<hierarchy' in s:
             return nodos(s[s.index('<'):])
         time.sleep(1)
+    global visto
+    if not visto:
+        visto = True
+        for c in ('adb devices', 'pgrep -a qemu | cut -c1-120', 'free -m', 'uptime', 'adb shell uptime', "adb shell dumpsys window | grep -m2 mCurrentFocus", 'adb logcat -d -t 60 | cut -c1-200', 'sudo dmesg | tail -8'): print('$', c, '\n' + subprocess.run(c, shell=True, capture_output=True, text=True, errors='replace', timeout=90).stdout, flush=True)
     raise RuntimeError('No se pudo leer la pantalla')
 
 def cumple(n, id=None, txt=None, cls=None, exacto=None):
