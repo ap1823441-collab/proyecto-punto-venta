@@ -17,6 +17,11 @@ app.whenReady().then(async()=>{try{
  const ip=Object.values(os.networkInterfaces()).flat().find(x=>x.family==="IPv4"&&!x.internal&&/^(10|172|192)\./.test(x.address))?.address;
  if(ip){const s=http.createServer((q,r)=>{q.resume();q.on("end",()=>{const x=Buffer.concat([Buffer.from([2,0,0,0,0,0,0,1,4]),Buffer.from(IPP.attr(0x41,"printer-info","Red de prueba")),Buffer.from([3])]);r.end(x)})}).listen(8632,ip);await espera(300);
   const r=await js(`Impresoras.porIP('${ip}:8632').then(r=>r.p.nombre+'|'+r.p.estado.txt,e=>e.message)`);ok("conexión IPP por red",r.startsWith("Red de prueba|Conectada"),r);s.close()}
+ // Búsqueda en la red real del equipo: aquí no hay impresoras, así que no debe inventar ninguna ni fallar.
+ if(ip){const s=http.createServer((q,r)=>{q.resume();q.on("end",()=>r.end(Buffer.concat([Buffer.from([2,0,0,0,0,0,0,1,4]),Buffer.from(IPP.attr(0x41,"printer-info","Revisada")),Buffer.from([3])])))}).listen(8634,ip);await espera(300);
+  ok("revisa los puertos de un equipo",await js(`Puente.barrer({host:'${ip}',puertos:[8634,8635],ms:1500}).then(r=>JSON.stringify(r.map(x=>x.puerto)),e=>e.message)`)==="[8634]");s.close();
+  const b=await js("Impresoras.buscar(()=>{}).then(L=>JSON.stringify({n:L.filter(d=>d.p).length,falla:L.falla}),e=>'ERROR '+e.message)");ok("busca en la red sin errores ni impresoras inventadas",b==='{"n":0,"falla":[]}',b);
+  ok("abre Mis impresoras",await js("(async()=>{await MisImp.abrir();const r=!document.getElementById('mi').hidden&&!!document.getElementById('mi-buscar');MisImp.cerrar();return r})()"))}
  // Archivo copiado para WhatsApp: se lee con una herramienta ajena al programa.
  const leer=()=>{try{return process.platform==="win32"?execFileSync("powershell.exe",["-NoProfile","-STA","-Command","(Get-Clipboard -Format FileDropList).FullName"]).toString():execFileSync("osascript",["-e","POSIX path of (the clipboard as «class furl»)"]).toString()}catch(e){return"error: "+String(e.stderr||e.message).trim()}};
  if(process.platform!=="linux"){let b=0,ult="";for(let i=0;i<4;i++){try{await F.copiar({archivos:[{nombre:"ticket"+i+".pdf",b64}]});ult=leer().trim();if(ult.includes("ticket"+i+".pdf"))b++}catch(e){ult=e.message}}ok("archivo copiado para pegar en WhatsApp",b===4,b+" de 4; "+ult)}
