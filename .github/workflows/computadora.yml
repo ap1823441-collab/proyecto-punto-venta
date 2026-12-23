@@ -18,7 +18,7 @@ jobs:
       matrix:
         include:
           - { so: windows-latest, orden: windows, archivo: "punto-venta/salida/*.exe" }
-          - { so: macos-latest, orden: mac, archivo: "punto-venta/salida/*.dmg" }
+          - { so: macos-26-intel, orden: mac, archivo: "punto-venta/salida/*.dmg" }
     runs-on: ${{ matrix.so }}
     timeout-minutes: 40
     defaults:
