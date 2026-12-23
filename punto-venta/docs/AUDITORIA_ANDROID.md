@@ -64,3 +64,11 @@ Respaldo: etiqueta `respaldo-1.6-antes-de-fase2`.
 | Servidor de IA contra una IA simulada | 10 de 10 |
 | Pruebas anteriores del Centro PRO | 101 y 42, todas bien |
 | Computadora antes y después | 139 pantallas, 0 diferencias |
+| Android 14 virtual con el APK firmado (1.7.39) | 16 de 16 |
+
+## Pendiente
+
+- Probar la IA que dibuja con una clave real.
+- Imprimir en papel y medir con regla; probar en teléfonos físicos.
+- «Repetir en la hoja» acomoda sobre toda la página: si ya hay otras cosas, puede encimarse. «Agregar a hoja» sí respeta lo que ya está.
+- Stickers y diseños se guardan en cada teléfono.
