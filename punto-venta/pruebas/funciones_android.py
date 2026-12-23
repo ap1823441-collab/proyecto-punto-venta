@@ -237,7 +237,7 @@ def pro():
     nuevos = [(x, os.path.getsize(x), open(x, 'rb').read(5)) for x in cola() - antes]; print('diseño en la impresora:', nuevos); foto('IMG11')
     if not any(z > 3000 and c in (b'%PDF-', b'RaS2P') for _, z, c in nuevos): raise RuntimeError('El diseño no llegó a la impresora')
     time.sleep(5)
-    directo(txt='Agregar al ticket'); esperar(txt='Agregado al ticket: $5.00'); foto('IMG12'); directo(txt='Ir a cobrar'); esperar(txt='Impresiones a color'); tocar(id='cobrar'); esperar(txt='Venta guardada')
+    directo(txt='Agregar al ticket'); esperar(txt='Agregado al ticket: $5.00'); foto('IMG12'); directo(txt='Ir a cobrar'); esperar(txt='a color tamaño Carta'); tocar(id='cobrar'); esperar(txt='Venta guardada')
     menu('Impresión'); directo(exacto='Diseñar y editar'); time.sleep(1)
 
 def barra():
