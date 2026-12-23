@@ -55,7 +55,10 @@ try:
     # espera
     B.click('#res button:has-text("Forro")');B.click('#espera');B.click('#res button:has-text("Lapiz")');B.click('[data-esp="0"]')
     ok('tickets en espera se intercambian','Forro' in B.inner_text('#carrito') and B.locator('[data-esp]').count()==1);B.click('#vaciar')
-    va(B,'impr');B.click('#imod [data-ci=ticket]');B.wait_for_timeout(500);ok('cajero no ve reportes de finanzas',B.locator('.ci-docs [data-v=finanzas], .ci-docs [data-v=corte]').count()==0 and B.locator('.ci-docs [data-v=ticket]').count()==1);B.click('.ci-tit [data-a=cerrar]')
+    va(B,'impr','rap');B.click('#imod [data-ci=ticket]');B.wait_for_timeout(500);ok('cajero no ve reportes de finanzas',B.locator('.ci-docs [data-v=finanzas], .ci-docs [data-v=corte]').count()==0 and B.locator('.ci-docs [data-v=ticket]').count()==1);B.click('.ci-tit [data-a=cerrar]')
+    va(A,'impr','tar');A.fill('[data-ta="papeles.0.col"]','6');A.fill('[data-ta="gasto.col"]','2');A.click('[data-pa=guardatar]');ok('tarifas PRO llegan al cajero',hasta(lambda:B.evaluate("D.tarifas&&D.tarifas.papeles[0].col")==6))
+    va(B,'impr');B.click('#impr [data-sub=docs]');B.click('#impr [data-sub=rap]');B.fill('[data-tr=rp] [data-c=copias]','10');B.click('[data-tr=rp] [data-pa=ticket]');hasta(lambda:B.evaluate("Object.keys(cart).length")==1);va(B,'vender');B.click('#res button:has-text("Lapiz")');nv=A.evaluate("all('v').length");B.click('#cobrar')
+    ok('cajero cobra impresiones junto con un producto y llega a la nube',hasta(lambda:A.evaluate("all('v').length")==nv+1) and A.evaluate("all('v').some(v=>v.total===65&&v.items.some(i=>/Impresiones a color/.test(i.n)&&i.q===10&&i.costo===2))") and A.evaluate("all('p').length")==3);print(A.evaluate("JSON.stringify(all('v').at(-1))")[:600]);ok('servidor sin pendientes',hasta(lambda:B.evaluate('Nube.pendientes')==0))
     B.evaluate("put(uid('l'),{t:'l',n:'Luis',tel:'5512345678'})");ok('telefono de cliente llega al otro equipo',hasta(lambda:A.evaluate("all('l').length")==1))
     # segundo negocio separado
     A.click('#xcambiar');A.click('text=+ Crear otro negocio');A.fill('#xn1','Abarrotes');A.fill('#xn2','Ana');A.click('#xcrear');A.wait_for_selector('#salir')

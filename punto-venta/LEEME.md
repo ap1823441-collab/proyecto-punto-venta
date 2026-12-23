@@ -27,6 +27,7 @@ Guarda la llave en un lugar seguro y nunca la subas como archivo: sin ella no po
 - Los costos solo llegan a quien tiene permiso de productos, compras o finanzas.
 
 ## Más información
+- [Centro de Impresión PRO](docs/CENTRO_PRO.md)
 - [Centro de impresión](docs/IMPRESION.md)
 - [WhatsApp](docs/WHATSAPP.md)
 - [COBRIVO PRICE: precios y proveedores](docs/PRECIOS.md)

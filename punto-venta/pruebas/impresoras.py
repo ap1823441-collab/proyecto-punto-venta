@@ -61,7 +61,7 @@ hechos = []
 with sync_playwright() as p:
     b = p.chromium.launch(); g = b.new_page(viewport={'width': 1366, 'height': 768}); g.set_default_timeout(15000); err = []; g.on('pageerror', lambda e: err.append(str(e)))
     g.expose_function('__pedir', pedir); g.add_init_script("window.escritorio={plataforma:'win32',pedir:(f,d)=>window.__pedir(f,d||{})};window.__abiertos=[];window.open=u=>{__abiertos.push(u)}")
-    g.goto('http://127.0.0.1:5549/'); g.click('[data-paso=local]'); g.fill('#lu', 'Ana'); g.fill('#lp', '1234'); g.fill('#lr', 's'); g.click('#lbtn'); g.wait_for_selector('#salir'); g.click('[data-t=inv]'); g.click('#dprod summary'); g.fill('#pn', 'Cuaderno'); g.fill('#pp', '20'); g.fill('#ps', '9'); g.click('#gprod'); g.click('[data-t=vender]'); g.click('#res button'); g.click('#cobrar'); g.click('[data-t=impr]'); g.click('#imod [data-ci=ticket]')
+    g.goto('http://127.0.0.1:5549/'); g.click('[data-paso=local]'); g.fill('#lu', 'Ana'); g.fill('#lp', '1234'); g.fill('#lr', 's'); g.click('#lbtn'); g.wait_for_selector('#salir'); g.click('[data-t=inv]'); g.click('#dprod summary'); g.fill('#pn', 'Cuaderno'); g.fill('#pp', '20'); g.fill('#ps', '9'); g.click('#gprod'); g.click('[data-t=vender]'); g.click('#res button'); g.click('#cobrar'); g.click('[data-t=impr]'); g.click('#impr [data-sub=rap]'); g.click('#imod [data-ci=ticket]')
     msj = lambda: g.inner_text('.ci-msj')
     def listo(): g.wait_for_selector('#ci:not(.ocup)'); g.wait_for_timeout(250)
     tab = lambda t: g.click(f'.ci-tabs [data-v={t}]')

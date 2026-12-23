@@ -41,14 +41,16 @@ const Hoja=(()=>{
   const e=dpi/25.4,c=lienzo||document.createElement("canvas"),W=Math.round(doc.w*e),H=Math.round(doc.h*e);c.width=girar?H:W;c.height=girar?W:H;const x=c.getContext("2d",{willReadFrequently:true});
   x.fillStyle=fondo;x.fillRect(0,0,c.width,c.height);if(girar){x.translate(H,0);x.rotate(Math.PI/2)}
   const t=doc.tx||{dx:0,dy:0,e:1},X=v=>((v-doc.w/2)*t.e+doc.w/2+t.dx)*e,Y=v=>((v-doc.h/2)*t.e+doc.h/2+t.dy)*e,S=v=>v*t.e*e;
-  const fl=[];if(ajuste){if(ajuste.brillo!==100)fl.push(`brightness(${ajuste.brillo}%)`);if(ajuste.contraste!==100)fl.push(`contrast(${ajuste.contraste}%)`);if(ajuste.sat!==100)fl.push(`saturate(${ajuste.sat}%)`)}if(gris)fl.push("grayscale(1)");
+  const piezas=new Map(),fl=[];if(ajuste){if(ajuste.brillo!==100)fl.push(`brightness(${ajuste.brillo}%)`);if(ajuste.contraste!==100)fl.push(`contrast(${ajuste.contraste}%)`);if(ajuste.sat!==100)fl.push(`saturate(${ajuste.sat}%)`)}if(gris)fl.push("grayscale(1)");
   x.imageSmoothingQuality="high";
   for(const o of doc.pags[i]){x.save();
    if(o.t==="txt"){x.font=`${o.b?"bold ":""}${S(o.s)}px ${F}`;x.textAlign=o.al==="c"?"center":o.al==="d"?"right":"left";x.fillStyle=gris&&o.col!=="#fff"?"#000":o.col;x.fillText(o.txt,X(o.x),Y(o.y))}
    else if(o.t==="lin"||o.t==="rec"){x.strokeStyle=o.col||"#000";x.lineWidth=Math.max(1,S(o.g));if(o.disc)x.setLineDash([S(1),S(1)]);x.beginPath();if(o.t==="lin"){x.moveTo(X(o.x1),Y(o.y1));x.lineTo(X(o.x2),Y(o.y2))}else x.rect(X(o.x),Y(o.y),S(o.w),S(o.h));x.stroke()}
    else if(o.t==="caja"){x.fillStyle=o.col;x.fillRect(X(o.x),Y(o.y),S(o.w),S(o.h))}
    else if(o.t==="img"){if(fl.length)x.filter=fl.join(" ");x.drawImage(o.im,o.sx,o.sy,o.sw,o.sh,X(o.x),Y(o.y),S(o.w),S(o.h))}
-   else if(o.t==="pdf"){const v0=o.pag.getViewport({scale:1}),v=o.pag.getViewport({scale:S(o.w)/v0.width}),k=document.createElement("canvas");k.width=Math.max(1,Math.round(v.width));k.height=Math.max(1,Math.round(v.height));await o.pag.render({canvas:k,canvasContext:k.getContext("2d"),viewport:v,intent:"print"}).promise;if(fl.length)x.filter=fl.join(" ");x.drawImage(k,X(o.x),Y(o.y),S(o.w),S(o.h))}
+   else if(o.t==="pdf"){const v0=o.pag.getViewport({scale:1,rotation:(o.pag.rotate+(o.rot||0))%360}),v=o.pag.getViewport({scale:S(o.w)/v0.width,rotation:(o.pag.rotate+(o.rot||0))%360}),k=document.createElement("canvas");k.width=Math.max(1,Math.round(v.width));k.height=Math.max(1,Math.round(v.height));await o.pag.render({canvas:k,canvasContext:k.getContext("2d"),viewport:v,intent:"print"}).promise;if(fl.length)x.filter=fl.join(" ");x.drawImage(k,X(o.x),Y(o.y),S(o.w),S(o.h))}
+   // Página del Centro PRO: se dibuja una vez y se repite. Las posiciones caen en puntos enteros para no perder nitidez.
+   else if(o.t==="fn"){const W=Math.max(1,Math.round(S(o.r?o.h:o.w))),H=Math.max(1,Math.round(S(o.r?o.w:o.h))),px=Math.round(X(o.x)),py=Math.round(Y(o.y));if(o.linea){x.translate(px,py);o.pinta(x,S(1))}else{const k=o.clave+W+"x"+H;let z=piezas.get(k);if(!z){z=document.createElement("canvas");z.width=W;z.height=H;const y=z.getContext("2d");y.scale(W/(o.pw*e),H/(o.ph*e));o.pinta(y,e);if(piezas.size>12)piezas.clear();piezas.set(k,z)}if(fl.length)x.filter=fl.join(" ");if(o.r){x.translate(px+H,py);x.rotate(Math.PI/2);x.drawImage(z,0,0)}else x.drawImage(z,px,py)}}
    x.restore()}
   return c}
  return{Flujo,fotos,encajar,dibujar,ancho,partir}

@@ -58,7 +58,7 @@ const porN=(a,b)=>a.n.localeCompare(b.n);
 let sec="vender";
 const PINTA={inicio:()=>pintaInicio(),vender(){pintaVender();cajas();extras();mas();clientes();resumen();ofertas();puntosUI()},inv(){pintaProductos();cajas();extras();mas()},gas(){compras();pintaGastos();pintaCompras()},
  prec:()=>pintaPrec(),clie:()=>pintaClientes(),fin(){finanzas(all("p"));cajas();extras();mas();clientes();resumen();pintaCaja()},rep:()=>pintaReportes(),impr:()=>pintaImpr(),cajas:()=>pintaConfig()};
-function render(){if(pausa)return;TC={};marca();acceso();if(yo&&D[yo.id]){avisos();PINTA[sec]?.();if(ver&&sec==="vender")$("cobrar").disabled=$("genc").disabled=true}}
+function render(){if(pausa)return;TC={};for(const i in LIB)D[i]??=LIB[i];marca();acceso();if(yo&&D[yo.id]){avisos();PINTA[sec]?.();if(ver&&sec==="vender")$("cobrar").disabled=$("genc").disabled=true}}
 function periodo(){const n=+$("per").value;if(!n)return 0;const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-n+1);return+d}
 function finanzas(P){
  const ini=periodo(),V=all("v").filter(v=>v.f>=ini).sort((a,b)=>b.f-a.f),G=all("g").filter(g=>g.f>=ini);
@@ -74,7 +74,11 @@ function finanzas(P){
  $("tips").innerHTML="<h2>Para vender más</h2>"+row("Más vendidos",top.map(([n,q])=>esc(n)+" ("+q+")").join(", ")||"Sin ventas")+row("Surte pronto",low.map(p=>esc(p.n)).join(", ")||"Todo bien")+row("Sin venta: ponlos a la vista o en paquete",quietos.map(p=>esc(p.n)).join(", ")||"Ninguno");
  $("hist").innerHTML=(V.filter(v=>!$("bven").value||JSON.stringify([v.cliente,v.vendedor,v.items.map(i=>i.n),v.total]).toLowerCase().includes($("bven").value.toLowerCase())).slice(0,100).map(v=>row(`${v.items.map(i=>i.q+" "+esc(i.n)).join(", ")}<br><small>${new Date(v.f).toLocaleString("es-MX")} · ${esc(v.pago)}${v.vendedor?" · "+esc(v.vendedor):""}</small>`,m(v.total),`<button data-ci="${v.entrega!==undefined?"nota":"ticket"}" data-cid="${v.id}" aria-label="Imprimir o enviar">🖨️</button>`+del(v.id))).join("")||"<p class=\"vacio\">Sin ventas en este periodo.</p>")}
 function hay(p){return p.serv?Infinity:p.s}
-const partes=id=>D[id].t==="k"?D[id].items:[{id,q:1}];
+const partes=id=>D[id].t==="k"?D[id].items:D[id].t==="z"?[]:[{id,q:1}];
+// Conceptos sueltos del ticket (trabajos de impresión). Viven con el carrito, no en el catálogo. tr es el trabajo al que pertenecen.
+let LIB={};
+function agregarLibre(L,tr=""){for(const i in LIB)if(tr&&LIB[i].tr===tr&&cart[i]){delete cart[i]}const ids=L.map(c=>{const id=uid("z");LIB[id]=D[id]={t:"z",n:String(c.n).slice(0,120),precio:+c.precio||0,costo:+c.costo||0,serv:true,s:0,min:0,tr};cart[id]=Math.max(1,Math.floor(c.q)||1);return id});guardaCarrito();render();return ids}
+function limpiaLibres(todo){const u=new Set([...Object.keys(cart),...esperas.flatMap(e=>Object.keys(e.t))]);for(const i in LIB)if(todo||!u.has(i)){delete LIB[i];if(D[i]?.t==="z")delete D[i]}}
 const usado=pid=>Object.entries(cart).reduce((a,[id,q])=>a+(D[id]?partes(id).filter(c=>c.id===pid).reduce((s,c)=>s+c.q*q,0):0),0);
 const cabe=id=>!!D[id]&&partes(id).every(c=>D[c.id]&&hay(D[c.id])>=usado(c.id)+c.q);
 function agregar(id){if(cabe(id))cart[id]=(cart[id]||0)+1;render()}
@@ -121,19 +125,19 @@ $("ggas").onclick=()=>{const n=$("gc").value.trim(),monto=num("gm");if(!n||!mont
 // Cada ticket nace con su número: aunque la app se cierre al cobrar, la misma venta no se registra dos veces.
 let vid=uid("v"),cobrando=false;
 $("cobrar").onclick=async()=>{if(cobrando||ver)return;
- const items=Object.entries(cart).filter(([id])=>D[id]&&partes(id).every(c=>D[c.id])).map(([id,q])=>({id,q,n:D[id].n,p:Math.round(linea(id,q)*100)/100,partes:partes(id),costo:partes(id).reduce((a,c)=>a+(D[c.id].costo||0)*c.q,0)}));if(!items.length)return;
+ const items=Object.entries(cart).filter(([id])=>D[id]&&partes(id).every(c=>D[c.id])).map(([id,q])=>({id,q,n:D[id].n,p:Math.round(linea(id,q)*100)/100,partes:partes(id),costo:D[id].t==="z"?D[id].costo:partes(id).reduce((a,c)=>a+(D[c.id].costo||0)*c.q,0),...(D[id].tr?{tr:D[id].tr}:{})}));if(!items.length)return;
  const pago=$("pago").value,avisa=(t,el)=>{$("ticket").textContent="⚠️ "+t;el?.focus()},v={t:"v",f:Date.now(),items,sub:Math.round(subtotal()*100)/100,total:total(),costo:items.reduce((a,i)=>a+i.costo*i.q,0),pago,cliente:$("cli").value.trim(),abonos:[],vendedor:yo?yo.n:"",canje:premio()?50:0};
  if(pago==="Fiado"&&!v.cliente){$("cli").closest("details").open=true;return avisa("Escribe el nombre del cliente.",$("cli"))}
  if(pago==="Efectivo"&&$("recibe").value&&num("recibe")<v.total)return avisa("El efectivo no alcanza. Faltan "+m(v.total-num("recibe"))+".",$("recibe"));
  if(pago==="Mixto"){v.pagos=[["Efectivo","mx1"],["Tarjeta","mx2"],["Transferencia","mx3"]].map(([p,i])=>({pago:p,monto:num(i)})).filter(x=>x.monto);if(Math.abs(v.pagos.reduce((a,x)=>a+x.monto,0)-v.total)>.004)return avisa("Los pagos no suman el total.",$("mx1"))}
  const id=vid;if(D[id]){nuevoTicket();return render()}cobrando=true;$("cobrar").disabled=true;const cam=pago==="Efectivo"&&num("recibe")?num("recibe")-v.total:0;
- try{await enLote(()=>{mover(items,-1);const x=put(id,v);nuevoTicket();return x})}finally{cobrando=false}
+ try{await enLote(()=>{mover(items,-1);const x=put(id,v);nuevoTicket();return x})}finally{cobrando=false}const tr=[...new Set(items.map(i=>i.tr).filter(Boolean))];if(tr.length)document.dispatchEvent(new CustomEvent("trabajovendido",{detail:{tr,venta:id}}));
  $("ticket").innerHTML=`<b class="hecho">✅ Venta guardada: ${m(v.total)}${cam?" · Cambio "+m(cam):""}</b><span class="acc"><button data-ci="ticket" data-cid="${id}">🖨️ Imprimir ticket</button><button data-ci="ticket" data-cid="${id}" data-ciw>💬 Ticket por WhatsApp</button></span>`;if(matchMedia("(min-width:900px)").matches)$("buscar").focus()};
 function nuevoTicket(){cart={};vid=uid("v");$("desc").value=0;["recibe","cli","mx1","mx2","mx3"].forEach(i=>$(i).value="");$("pago").value="Efectivo";canje=false}
 // El ticket en curso y los que están en espera sobreviven a un cierre inesperado.
 const llaveCar=()=>"pv.carrito."+(modo==="nube"?JSON.parse(localStorage.getItem("pv.neg")||'""')+".":"")+(yo?.id||"");
-function guardaCarrito(){if(!yo||ver)return;try{localStorage.setItem(llaveCar(),JSON.stringify({cart,vid,esperas,cli:$("cli").value,desc:$("desc").value}))}catch(e){}}
-function recuperaCarrito(){esperas=[];nuevoTicket();try{const c=JSON.parse(localStorage.getItem(llaveCar()));if(c){esperas=c.esperas||[];if(!D[c.vid]){cart=Object.fromEntries(Object.entries(c.cart||{}).filter(([i])=>D[i]));vid=c.vid||vid;$("cli").value=c.cli||"";$("desc").value=c.desc||0;if(Object.keys(cart).length)$("ticket").textContent="Recuperé el ticket que tenías sin cobrar."}}}catch(e){}pintaEsperas()}
+function guardaCarrito(){if(!yo||ver)return;limpiaLibres();try{localStorage.setItem(llaveCar(),JSON.stringify({libres:LIB,cart,vid,esperas,cli:$("cli").value,desc:$("desc").value}))}catch(e){}}
+function recuperaCarrito(){esperas=[];nuevoTicket();limpiaLibres(true);try{const c=JSON.parse(localStorage.getItem(llaveCar()));if(c){esperas=c.esperas||[];for(const[i,d]of Object.entries(c.libres||{}))if(/^z\w+$/.test(i)&&d?.t==="z")LIB[i]=D[i]=d;if(!D[c.vid]){cart=Object.fromEntries(Object.entries(c.cart||{}).filter(([i])=>D[i]));vid=c.vid||vid;$("cli").value=c.cli||"";$("desc").value=c.desc||0;if(Object.keys(cart).length)$("ticket").textContent="Recuperé el ticket que tenías sin cobrar."}}}catch(e){}pintaEsperas()}
 $("cc").oninput=cajas;
 $("gcorte").onclick=()=>{if(!$("cc").value){$("cesp").textContent="Escribe cuánto efectivo contaste.";return}
  const k=cuentaCaja(),cont=num("cc"),dif=Math.round((cont-k.esp)*100)/100;$("cc").value="";enLote(()=>{put(uid("c"),{t:"c",f:Date.now(),dif,...k,contado:cont,u:yo?yo.n:""});return anotar("Corte de caja",(dif?dif<0?"Faltó "+m(-dif):"Sobró "+m(dif):"Cuadró")+". Contado "+m(cont))})};
@@ -157,7 +161,7 @@ function compras(){const s=$("xp").value,P=all("p").filter(p=>!p.serv).sort((a,b
 function recibir(id,q,monto,prov,mas={}){const p=D[id],antes=Math.max(0,p.s);const nv={...p,s:p.s+q,costo:Math.round((antes*(p.costo||0)+monto)/(antes+q)*100)/100};put(id,nv);historia(id,p,nv,"Compra"+(prov?" a "+prov:""));return put(uid("g"),{t:"g",n:q+" "+p.n,prov,monto,tipo:"Compra de mercancía",f:Date.now(),pid:id,q,u:yo?yo.n:"",...mas})}
 $("gcom").onclick=()=>{const id=$("xp").value,p=D[id],q=Math.floor(num("xq")),monto=num("xt");if(!p||!q||!monto){$("xmsg").textContent="Elige producto y escribe piezas y total.";return}
  enLote(()=>recibir(id,q,monto,$("xn").value.trim(),{caja:$("xcaja").checked}));$("xq").value=$("xt").value="";$("xmsg").textContent="✅ Compra registrada."};
-$("resp").onclick=async()=>{try{await dl.save({filename:"respaldo-"+MARCA.archivo+"-"+new Date().toISOString().slice(0,10)+".json",data:JSON.stringify(Object.fromEntries(Object.entries(D).filter(([,d])=>modo!=="nube"||d.t!=="u")))});localStorage.setItem("pv.respaldo",Date.now());$("rmsg").textContent="✅ Respaldo descargado.";render()}catch(e){}};
+$("resp").onclick=async()=>{try{await dl.save({filename:"respaldo-"+MARCA.archivo+"-"+new Date().toISOString().slice(0,10)+".json",data:JSON.stringify(Object.fromEntries(Object.entries(D).filter(([,d])=>d.t!=="z"&&(modo!=="nube"||d.t!=="u"))))});localStorage.setItem("pv.respaldo",Date.now());$("rmsg").textContent="✅ Respaldo descargado.";render()}catch(e){}};
 $("rest").onchange=async e=>{const archivo=e.target.files[0];if(!archivo)return;
  try{const datos=Object.entries(JSON.parse(await archivo.text())).filter(([id,d])=>/^\w+$/.test(id)&&d&&/^[pvgkmcnlabjrofqihx]$/.test(d.t)).sort((a,b)=>(b[1].t==="f")-(a[1].t==="f"));
   const limpio=(k,v)=>["costo","precio","s","min","may","mq","monto","total","dif","f","v","q","fondo","contado","esp","psug","pmin","pmay","pa","pn","ca","cn"].includes(k)?Number(v)||0:v;
@@ -195,14 +199,14 @@ $("pg").oninput=()=>{if(num("pco")&&$("pg").value)$("pp").value=(num("pco")*(1+n
 let yo=null,ver=null,recuperar=false;
 const FUN=[["desc","Dar descuentos"],["fiado","Vender fiado"],["enc","Encargos"],["paq","Vender paquetes"],["clie","Clientes"],["inv","Productos, inventario y precios"],["gas","Compras y gastos"],["fin","Finanzas y corte de caja"],["impr","Imprimir"]];
 const puede=(u,k)=>u.rol==="admin"||(u.perm?.[k]??!["inv","gas","fin"].includes(k));
-const TIT={inicio:"Panel principal",vender:"Punto de venta",inv:"Productos e inventario",prec:MARCA.price,gas:"Compras y gastos",clie:"Clientes",fin:"Finanzas y caja",impr:"Impresión",rep:"Reportes",cajas:"Configuración"};
-function ir(t,sub){sec=t;document.querySelectorAll("main section,#nav [data-t]").forEach(x=>x.classList.remove("on"));document.querySelectorAll(`#nav [data-t="${t}"]`).forEach(b=>{b.classList.add("on")});document.querySelectorAll("#nav [data-t]").forEach(b=>b.classList.contains("on")?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));$(t).classList.add("on");$("ptitulo").textContent=TIT[t];document.body.classList.remove("masnav");if(sub)subir(t,sub);scrollTo(0,0);render()}
+const TIT={inicio:"Panel principal",vender:"Punto de venta",inv:"Productos e inventario",prec:MARCA.price,gas:"Compras y gastos",clie:"Clientes",fin:"Finanzas y caja",impr:"Centro de Impresión PRO",rep:"Reportes",cajas:"Configuración"};
+function ir(t,sub){if(sec==="impr"&&t!=="impr")Pro.salir();sec=t;document.querySelectorAll("main section,#nav [data-t]").forEach(x=>x.classList.remove("on"));document.querySelectorAll(`#nav [data-t="${t}"]`).forEach(b=>{b.classList.add("on")});document.querySelectorAll("#nav [data-t]").forEach(b=>b.classList.contains("on")?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));$(t).classList.add("on");$("ptitulo").textContent=TIT[t];document.body.classList.remove("masnav");if(sub)subir(t,sub);scrollTo(0,0);render()}
 function subir(g,s){const S=$(g);S.querySelectorAll("[data-sub]").forEach(b=>{const on=b.dataset.sub===s;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on);if(on){const p=b.parentNode;p.scrollLeft=b.offsetLeft-p.offsetLeft-(p.clientWidth-b.offsetWidth)/2}});S.querySelectorAll("[data-panel]").forEach(p=>p.hidden=p.dataset.panel!==s)}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-sub]");if(b){subir(b.closest("section").id,b.dataset.sub);render()}const i=e.target.closest("[data-ir]");if(i)ir(...i.dataset.ir.split(":"))});
 function aplicar(){const U=all("u"),real=D[yo.id].rol==="admin";if(ver&&(!D[ver]||!real))ver=null;
  const u=D[ver||yo.id],admin=u.rol==="admin";
  $("quien").innerHTML=ver?`Vista de ${esc(u.n)} (no se puede cobrar) <button data-ver="">Salir de la vista</button>`:esc(u.n)+(admin?" (administrador)":" (cajero)");
- document.querySelectorAll("#nav [data-t]").forEach(b=>{const t=b.dataset.t;b.hidden=t==="cajas"?!admin:t==="rep"?!puede(u,"fin"):t==="prec"?!puede(u,"inv"):!["vender","inicio"].includes(t)&&!puede(u,t)});
+ $("nenc").hidden=!puede(u,"enc");$("nusu").hidden=!admin;document.querySelectorAll("#nav [data-t]").forEach(b=>{const t=b.dataset.t;b.hidden=t==="cajas"?!admin:t==="rep"?!puede(u,"fin"):t==="prec"?!puede(u,"inv"):!["vender","inicio"].includes(t)&&!puede(u,t)});
  const k=$("kn").closest(".f");[k,k.previousElementSibling,$("gpaq").parentNode,$("meta").parentNode,$("rest").closest(".box")].forEach(x=>x.hidden=!admin);
  $("desc").parentNode.hidden=!puede(u,"desc");if(!puede(u,"desc"))$("desc").value=0;
  $("pago").options[3].hidden=$("pago").options[3].disabled=!puede(u,"fiado");if(!puede(u,"fiado")&&$("pago").value==="Fiado")$("pago").value="Efectivo";

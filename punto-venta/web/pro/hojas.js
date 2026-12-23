@@ -1,0 +1,19 @@
+"use strict";
+/* Pasa un proyecto a hojas de impresión: tamaño real, ajustar, varias piezas por hoja y guías de corte. */
+const ProHoj=(()=>{
+ const CFG={pap:"auto",pw:215.9,ph:279.4,ori:"",color:true,cal:4,copias:1,esc:"real",pct:100,mg:"",rango:"",llenar:false,sep:2,guias:false,dos:false,tipo:"Bond",imp:"",acabados:[],desc:"",manual:"",dpi:300,por:1};
+ const cfg=c=>({...CFG,...c}),piezas=p=>p.tipo==="sticker"||p.tipo==="foto";
+ function hoja(c,w,h,chica){let W,H;if(c.pap==="auto"){if(chica)[W,H]=[215.9,279.4];else[W,H]=[w,h]}else if(c.pap==="otro")[W,H]=[Math.min(2e3,Math.max(20,+c.pw||215.9)),Math.min(2e3,Math.max(20,+c.ph||279.4))];else{const m=ProMed.HOJAS[c.pap]||ProMed.HOJAS.carta;[W,H]=[m[1],m[2]]}const hor=c.ori?c.ori==="h":w>h&&!chica;return hor!==(W>H)&&Math.abs(W-H)>.1?[H,W]:[W,H]}
+ // Devuelve {w,h,mg,pags,porHoja,aviso,usadas}. Cada página lleva instrucciones del motor de impresión.
+ function componer(p,c0){const c=cfg(c0),I=ProMed.rango(c.rango,p.pags.length),G=I.map(i=>p.pags[i]),pz=(g,x,y,w,h,r)=>({t:"fn",x,y,w,h,r,pw:p.w,ph:p.h,clave:g.id,pinta:(X,e)=>ProDib.pagina(X,p,g,e,ProAlm.rec)}),corte=(x,y,w,h)=>({t:"fn",x,y,w,h,r:0,linea:true,pinta:(X,e)=>{X.scale(e,e);ProDib.camino(X,p.forma||"rect",w,h);X.strokeStyle="#7d8794";X.lineWidth=.15;X.setLineDash([1.2,1.2]);X.stroke()}});
+  if(piezas(p)){const mg=c.mg===""?6:+c.mg;let[w,h]=hoja(c,p.w,p.h,true);const opc=(w,h)=>ProMed.lugares({w,h,mg,sep:+c.sep||0},p.w,p.h);let L=opc(w,h);if(!c.ori){const M=opc(h,w);if(M.length>L.length){L=M;[w,h]=[h,w]}}
+   if(!L.length)return{w,h,mg,pags:[[]],porHoja:0,falta:"Esa medida no cabe en la hoja. Usa una hoja más grande o menos margen."};
+   const F=c.llenar?L.map((_,i)=>G[Math.floor(i*G.length/L.length)]):G.flatMap(g=>Array(Math.min(5000,g.q||1)).fill(g)),P=[];F.forEach((g,i)=>{const k=i%L.length,o=L[k];if(!k)P.push([]);P.at(-1).push(pz(g,o.x,o.y,o.w,o.h,o.r));if(c.guias)P.at(-1).push(corte(o.x,o.y,o.w,o.h))});return{w,h,mg,pags:P,porHoja:L.length,usadas:F.length}}
+  const mg=c.esc==="ajustar"?(c.mg===""?0:+c.mg):0;let[w,h]=hoja(c,p.w,p.h);const k=c.esc==="ajustar"?Math.min((w-2*mg)/p.w,(h-2*mg)/p.h):c.esc==="pct"?Math.max(.05,Math.min(10,(+c.pct||100)/100)):1,a=p.w*k,b=p.h*k,x=(w-a)/2,y=(h-b)/2;
+  return{w,h,mg:mg||p.mg,pags:G.map(g=>[pz(g,x,y,a,b,0)]),porHoja:1,usadas:G.length,escala:k,aviso:a>w+.6||b>h+.6?`El diseño mide ${ProMed.texto(a,b)} y la hoja es más chica: se va a cortar. Elige «Ajustar a la hoja».`:""}}
+ // Documentos ya hechos: páginas de PDF, una o varias por hoja.
+ function documentos(P,c0){const c=cfg(c0),por=+c.por||1,mg=c.mg===""?0:+c.mg,D=[];if(!P.length)return{w:215.9,h:279.4,mg:0,pags:[[]],falta:"Agrega un documento."};
+  if(por===1){let av="";const[W,H]=hoja(c,P[0].w,P[0].h);for(const q of P){const k=c.esc==="ajustar"?Math.min((W-2*mg)/q.w,(H-2*mg)/q.h):c.esc==="pct"?(+c.pct||100)/100:1,gi=c.esc==="ajustar"&&!c.ori&&(q.w>q.h)!==(W>H)&&Math.abs(q.w-q.h)>1;if(gi){const z=Math.min((W-2*mg)/q.h,(H-2*mg)/q.w);D.push([{t:"pdf",pag:q.pag,rot:90,x:(W-q.h*z)/2,y:(H-q.w*z)/2,w:q.h*z,h:q.w*z}])}else{if(q.w*k>W+.6||q.h*k>H+.6)av="Hay páginas más grandes que la hoja: se van a cortar. Elige «Ajustar a la hoja».";D.push([{t:"pdf",pag:q.pag,x:(W-q.w*k)/2,y:(H-q.h*k)/2,w:q.w*k,h:q.h*k}])}}return{w:W,h:H,mg,pags:D,porHoja:1,usadas:P.length,aviso:av}}
+  let[W,H]=hoja({...c,ori:"v"},P[0].w,P[0].h);let co=por===4?2:1,fi=2;const ver=P[0].h>=P[0].w;if(por===2&&ver||por===4&&!ver){[W,H]=[H,W];if(por===2){co=2;fi=1}}const m=Math.max(5,mg),g=4,cw=(W-2*m-g*(co-1))/co,ch=(H-2*m-g*(fi-1))/fi;P.forEach((q,i)=>{const n=i%por;if(!n)D.push([]);const k=Math.min(cw/q.w,ch/q.h),a=q.w*k,b=q.h*k;D.at(-1).push({t:"pdf",pag:q.pag,x:m+(n%co)*(cw+g)+(cw-a)/2,y:m+Math.floor(n/co)*(ch+g)+(ch-b)/2,w:a,h:b})});return{w:W,h:H,mg:m,pags:D,porHoja:por,usadas:P.length}}
+ return{CFG,cfg,piezas,componer,documentos}
+})();

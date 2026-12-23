@@ -62,7 +62,7 @@ def directo(**q):
     n = [x for x in [esperar(**q)] + [n for n in ver() if cumple(n, **q)] if x['w'] > 10][-1]
     adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); time.sleep(1.2)
 
-BARRA = ['Inicio', 'Vender', 'Productos', 'Imprimir']
+BARRA = ['Inicio', 'Vender', 'Productos', 'Impresión']
 def menu(t):
     if t in BARRA: tocar(menu=True, exacto=t)
     else: tocar(menu=True, exacto='Más'); directo(exacto=t)
@@ -130,7 +130,7 @@ def boton(id):
     n = esperar(id=id); adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); time.sleep(1)
 
 def centro():
-    if not [n for n in ver() if n['id'] == 'ci-imprimir']: tocar(menu=True, exacto='Imprimir'); arriba(); tocar(txt='Ventas y encargos'); esperar(id='ci-imprimir')
+    if not [n for n in ver() if n['id'] == 'ci-imprimir']: menu('Impresión'); directo(exacto='Impresión rápida'); tocar(txt='Ventas y encargos'); esperar(id='ci-imprimir')
 
 def atras_a_app():
     for _ in range(4):
@@ -211,6 +211,17 @@ def precios():
 def archivos():
     boton('ci-cerrar') ; esperar(txt='Impresión'); menu('Configuración'); directo(exacto='Datos y respaldo'); tocar(id='rest'); paquete_visible('documentsui'); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()
 
+def pro():
+    """Editor PRO en el teléfono: diseñar, imprimir por Android, mandar al ticket y cobrar."""
+    abrir(); menu('Impresión'); directo(exacto='Diseñar y editar'); time.sleep(2); directo(exacto='Texto'); esperar(exacto='Más de texto'); arriba(); foto('IMG10')
+    n = [n for n in ver() if n['txt'].strip() == 'Imprimir' and n['y'] < ALTO * .93]; adb('shell', 'input', 'tap', str(n[0]['x']), str(n[0]['y'])); time.sleep(1); esperar(txt='Configuración de impresión')
+    n = [n for n in ver() if n['txt'].strip() == 'Imprimir' and n['y'] < ALTO * .93][-1]; adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); paquete_visible('printspooler', 40); time.sleep(4); foto('IMG11')
+    for _ in range(4):
+        if P in adb('shell', 'dumpsys', 'window').split('mCurrentFocus')[1][:120]: break
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    directo(txt='Agregar al ticket'); esperar(txt='Agregado al ticket: $5.00'); foto('IMG12'); directo(txt='Ir a cobrar'); esperar(txt='Impresiones a color'); tocar(id='cobrar'); esperar(txt='Venta guardada')
+    menu('Impresión'); directo(exacto='Diseñar y editar'); time.sleep(1)
+
 def barra():
     """La hora y la batería deben leerse: fondo oscuro con íconos claros."""
     from PIL import Image; import io
@@ -237,7 +248,7 @@ def registro():
 if __name__ == '__main__' and 'unittest' not in sys.argv:
     adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0'); adb('shell', 'am', 'force-stop', P); time.sleep(2); adb('shell', 'pm', 'clear', P); time.sleep(3); adb('logcat', '-c'); abrir()
     for n, f in ([('Actualizar desde la versión 1.1.12 conserva los datos', actualizar)] if os.path.exists('anterior.apk') else []) + [('Crear administrador y entrar', lambda: entrar(True)), ('Alta de producto e inventario', producto), ('Venta descuenta inventario', venta),
-                 ('Los datos siguen tras cerrar la app', persistencia), ('Abrir caja, vender y cuadrar el efectivo', caja), ('Permiso y cámara del escáner', escaner), ('Investigador de precios y calculadora', precios), ('Impresión con la ventana de Android', imprimir), ('Archivo entregado a WhatsApp (receptor de prueba)', whatsapp), ('Impresión directa IPP por red', ipp), ('Impresión directa ESC/POS por red', termica), ('Abre el selector de archivos', archivos), ('La barra de estado se lee', barra), ('Sin errores críticos en Logcat', registro)]: prueba(n, f)
+                 ('Los datos siguen tras cerrar la app', persistencia), ('Abrir caja, vender y cuadrar el efectivo', caja), ('Permiso y cámara del escáner', escaner), ('Investigador de precios y calculadora', precios), ('Impresión con la ventana de Android', imprimir), ('Archivo entregado a WhatsApp (receptor de prueba)', whatsapp), ('Impresión directa IPP por red', ipp), ('Impresión directa ESC/POS por red', termica), ('Abre el selector de archivos', archivos), ('Editor PRO: diseñar, imprimir y cobrar', pro), ('La barra de estado se lee', barra), ('Sin errores críticos en Logcat', registro)]: prueba(n, f)
     bien = all(o for _, o, _ in res)
     open('prueba/resultado.md', 'w').write('Pruebas en Android 14 virtual:\n\n' + '\n'.join(f"- {'✅' if o else '❌'} {n}{': ' + d if d else ''}" for n, o, d in res) + '\n- ⚪ No se prueban aquí: papel real, Bluetooth, USB, WhatsApp real y Supabase.\n')
     open('prueba/funciones.txt', 'w').write('si' if bien else 'no')

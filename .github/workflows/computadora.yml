@@ -31,7 +31,7 @@ jobs:
       - run: npm install --no-audit --no-fund
       - name: Probar el programa en ${{ matrix.orden }}
         run: npx electron pruebas/escritorio.js
-      - run: npm version --no-git-tag-version "1.4.${{ github.run_number }}"
+      - run: npm version --no-git-tag-version "1.5.${{ github.run_number }}"
       - name: Crear el instalador
         run: npm run ${{ matrix.orden }}
         env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
@@ -62,4 +62,4 @@ jobs:
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           ls listo/COBRIVO-POS-* && (cd listo && sha256sum * | tee SHA256.txt)
-          gh release create "computadora-v1.4.${{ github.run_number }}" listo/* --repo "$GITHUB_REPOSITORY" --latest=false --title "COBRIVO POS para Windows y Mac 1.4.${{ github.run_number }}" --notes "Instaladores sin firma comercial: Windows y Mac mostrarán un aviso la primera vez. No se han probado con impresoras físicas."
+          gh release create "computadora-v1.5.${{ github.run_number }}" listo/* --repo "$GITHUB_REPOSITORY" --latest=false --title "COBRIVO POS para Windows y Mac 1.5.${{ github.run_number }}" --notes "Instaladores sin firma comercial: Windows y Mac mostrarán un aviso la primera vez. No se han probado con impresoras físicas."
