@@ -71,6 +71,19 @@ def directo(**q):
     adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); time.sleep(1.2)
 
 BARRA = ['Inicio', 'Vender', 'Productos', 'Impresión']
+def alfrente():
+    """Pantalla que se está usando. mCurrentFocus a veces trae la de otra ventana."""
+    m = re.search(r'topResumedActivity=(.*)', adb('shell', 'dumpsys', 'activity', 'activities')); return m.group(1)[:120] if m else ''
+
+def enpanel(t):
+    """Toca algo del panel que se abre abajo en el Centro PRO, desplazándolo si hace falta."""
+    for i in range(9):
+        r = [n for n in ver() if n['txt'].strip() == t and n['w'] > 10 and n['h'] > 10 and ALTO * .57 < n['y'] < ALTO * .89]
+        if r: adb('shell', 'input', 'tap', str(r[-1]['x']), str(r[-1]['y'])); time.sleep(1.2); return
+        a, b = (.84, .66) if i < 6 else (.66, .84)
+        adb('shell', 'input', 'swipe', str(ANCHO // 2), str(int(ALTO * a)), str(ANCHO // 2), str(int(ALTO * b)), '400'); time.sleep(.7)
+    raise RuntimeError(f'No encontré en el panel: {t}')
+
 def menu(t):
     if [n for n in ver() if n['txt'].strip() == 'Ir a otra sección' and n['w'] > 10] and not [n for n in ver() if n['txt'].strip() == 'Volver al diseño' and n['w'] > 10]:  # el Centro PRO usa toda la pantalla: el menú se abre desde su encabezado
         if t == 'Impresión': return
@@ -154,7 +167,7 @@ def boton(id):
     n = esperar(id=id); adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); time.sleep(1)
 
 def centro():
-    if not [n for n in ver() if n['id'] == 'ci-imprimir']: menu('Impresión'); esperar(exacto='Formas y marcos'); directo(exacto='Más'); tocar(exacto='Impresión rápida'); esperar(exacto='Volver al diseño'); tocar(txt='Ventas y encargos'); esperar(id='ci-imprimir')
+    if not [n for n in ver() if n['id'] == 'ci-imprimir']: menu('Impresión'); esperar(exacto='Formas y marcos'); foto('IMG15'); directo(exacto='Más'); enpanel('Impresión rápida'); esperar(exacto='Volver al diseño'); tocar(txt='Ventas y encargos'); esperar(id='ci-imprimir')
 
 def atras_a_app():
     for _ in range(4):
@@ -222,10 +235,10 @@ def escaner():
     adb('shell', 'input', 'tap', str(b[0]['x']), str(b[0]['y'])); esperar(txt='Acerca el código', seg=30); time.sleep(2); foto('IMG7'); directo(id='dno'); esperar(id='cobrar')
 
 def precios():
-    menu('PRICE'); directo(id='pivoz'); time.sleep(4); f = adb('shell', 'dumpsys', 'window').split('mCurrentFocus')[1][:120]
+    menu('PRICE'); directo(id='pivoz'); time.sleep(4); f = alfrente()
     if P in f: print('voz:', esperar(txt='no tiene dictado', seg=8)['txt'])
     else: print('voz: abrió el dictado de Android', f.strip()); adb('shell', 'input', 'keyevent', '4'); esperar(txt='No te escuché')
-    foco = lambda: adb('shell', 'dumpsys', 'window').split('mCurrentFocus')[1][:120]
+    foco = lambda: alfrente()
     directo(exacto='Foto'); time.sleep(5); f = foco()
     if P in f or 'picker' in f.lower(): raise RuntimeError('«Foto» no abrió la cámara: ' + f)
     print('foto: abrió', f.strip())
@@ -233,7 +246,7 @@ def precios():
         if P in foco(): break
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     escribir('piq', 'libreta'); adb('shell', 'input', 'keyevent', '66'); esperar(txt='Mismo nombre'); foto('IMG8'); tocar(id='pibus'); esperar(txt='Conecta tu nube'); foto('IMG9'); arriba()
-    tocar(txt='Mercado Libre'); time.sleep(4); f = adb('shell', 'dumpsys', 'window').split('mCurrentFocus')[1][:120]
+    tocar(txt='Mercado Libre'); time.sleep(4); f = alfrente()
     if P in f: raise RuntimeError('El enlace de la tienda no abrió fuera de la app: ' + f)
     adb('shell', 'am', 'force-stop', 'com.android.chrome'); abrir(); menu('Productos'); menu('PRICE'); arriba(); escribir('piq', 's'); esperar(txt='Ver ficha'); tocar(exacto='Ver ficha'); directo(exacto='Calcular precio'); esperar(txt='Lo que te cuesta'); esperar(txt='Recomendado'); esperar(txt='$15.50')
 
@@ -258,7 +271,7 @@ def pro():
     foto('IMG12'); directo(txt='Ir a cobrar'); esperar(txt='a color tamaño Carta'); tocar(id='cobrar'); esperar(txt='Venta guardada'); menu('Impresión')
     for t in ('Plantillas', 'Documentos', 'Fotografías', 'Stickers y etiquetas', 'Historial', 'Tarifas'):  # cada módulo abre encima y regresa al diseño
         if not [n for n in ver() if n['txt'].strip() == 'Más herramientas' and n['w'] > 10]: directo(exacto='Más')
-        tocar(exacto=t); esperar(exacto='Volver al diseño'); time.sleep(1.5); directo(exacto='Volver al diseño'); esperar(exacto='Formas y marcos')
+        enpanel(t); esperar(exacto='Volver al diseño'); time.sleep(1.5); directo(exacto='Volver al diseño'); esperar(exacto='Formas y marcos')
     foto('IMG14')
 
 def barra():
