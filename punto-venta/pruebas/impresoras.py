@@ -128,7 +128,7 @@ with sync_playwright() as p:
     x = tar('ECOSYS'); x.locator('summary').click(); g.wait_for_timeout(150); x.locator('[data-c=nombre]').fill('Copiadora'); tar('ECOSYS').locator('[data-mi=guarda]').click() if tar('ECOSYS').count() else None; quieto(); ok('cambia el nombre', any(z['nombre'] == 'Copiadora' for z in R()))
     tar('Copiadora').locator('[data-mi=def]').click(); quieto(); ok('cambia la predeterminada', 'Copiadora' in g.evaluate('Impresoras.ver(Impresoras.def).nombre'))
     tar('Copiadora').locator('[data-mi=quita]').click(); g.wait_for_timeout(150); ok('eliminar pide confirmar', len(R()) == 7 and 'Seguro' in tar('Copiadora').inner_text()); tar('Copiadora').locator('[data-mi=quita]').click(); g.wait_for_timeout(150); ok('elimina', len(R()) == 6 and not g.evaluate('Impresoras.def'))
-    tar('Brother').locator('[data-mi=def]').click(); quieto(); g.keyboard.press('Escape'); g.wait_for_timeout(200); ok('Escape cierra solo esta pantalla', g.is_hidden('#mi') and g.is_visible('#ci'))
+    tar('Brother').locator('[data-mi=def]').click(); quieto(); g.keyboard.press('Escape'); g.wait_for_timeout(200); ok('Escape cierra solo esta pantalla y lo de atrás vuelve a servir', g.is_hidden('#mi') and g.is_visible('#ci') and not g.locator('[inert]').count())
     tab('principal')
     # Elegir otra impresora desde el trabajo
     ok('la lista del trabajo ofrece todas y «Agregar otra»', g.locator('.ci-panel [data-k=imp] option').count() == 6 + 1 + 1 + 1); g.select_option('.ci-panel [data-k=imp]', '_nueva'); g.wait_for_selector('#mi:not([hidden])'); cierra()
