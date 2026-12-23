@@ -49,6 +49,7 @@ def tocar(menu=False, **q):
         if not menu:
             a, b = (.7, .4) if i < 11 else (.35, .75)
             adb('shell', 'input', 'swipe', str(ANCHO // 2), str(int(ALTO * a)), str(ANCHO // 2), str(int(ALTO * b)), '400')
+        if i == 3: adb('shell', 'cmd', 'statusbar', 'collapse')
         time.sleep(.6)
     raise RuntimeError(f'No pude tocar {q}')
 
@@ -69,6 +70,7 @@ def menu(t):
     arriba()
 
 def abrir():
+    adb('shell', 'cmd', 'statusbar', 'collapse')  # la cortina de notificaciones puede quedar abierta y tapar la app
     adb('shell', 'am', 'start', '-n', f'{P}/.MainActivity')  # sin -W: tras borrar datos, Android a veces no contesta
     t = time.time()
     while time.time() - t < 45:  # la primera pantalla de la app tiene que aparecer sola
