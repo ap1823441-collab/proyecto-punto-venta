@@ -103,8 +103,10 @@ def prueba(nombre, f):
 
 def entrar(primera):
     for i in range(4 if primera else 0):  # recién abierta, a veces se pierde el primer toque
-        if i == 0 or [n for n in ver() if 'Usar solo en este equipo' in n['txt']]: tocar(txt='Usar solo en este equipo')
-        try: esperar(txt='Crea tu administrador', seg=12); break
+        try:
+            b = [n for n in ver() if 'Usar solo en este equipo' in n['txt'] and n['w'] > 10]
+            if b: adb('shell', 'input', 'tap', str(b[-1]['x']), str(b[-1]['y']))
+            esperar(txt='Crea tu administrador', seg=20); break
         except RuntimeError:
             if i == 3: raise
     escribir('lu', 'Ana'); escribir('lp', 'prueba1234')
@@ -227,7 +229,7 @@ def cola():
 
 def pro():
     """Editor PRO en el teléfono: diseñar, imprimir por Android, mandar al ticket y cobrar."""
-    abrir(); menu('Impresión'); directo(exacto='Diseñar y editar'); time.sleep(2); directo(exacto='Texto'); esperar(exacto='Más de texto'); foto('IMG10')
+    abrir(); menu('Impresión'); directo(exacto='Diseñar y editar'); time.sleep(2); directo(exacto='Agregar'); directo(exacto='Texto'); esperar(exacto='Más de texto'); foto('IMG10')
     n = [n for n in ver() if n['txt'].strip() == 'Imprimir' and n['y'] < ALTO * .93]; adb('shell', 'input', 'tap', str(n[0]['x']), str(n[0]['y'])); time.sleep(1); esperar(txt='Configuración de impresión')
     for _ in range(2): adb('shell', 'input', 'swipe', str(ANCHO // 2), str(int(ALTO * .77)), str(ANCHO // 2), str(int(ALTO * .4)), '300'); time.sleep(.6)
     n = [n for n in ver() if n['txt'].strip() == 'Imprimir' and n['y'] < ALTO * .93][-1]; antes = cola(); adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); fin = time.time() + 90  # va a la impresora predeterminada, conectada en una prueba anterior
