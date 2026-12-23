@@ -12,7 +12,7 @@ const ProAlm=(()=>{
  async function abrirImagen(b){const i=await createImageBitmap(b),k=Math.min(1,TOPE/Math.max(i.width,i.height));if(k===1)return i;const r=await createImageBitmap(i,{resizeWidth:Math.round(i.width*k),resizeHeight:Math.round(i.height*k),resizeQuality:"high"});i.close();return r}
  async function cargar(ids){for(const id of ids)if(!IM.has(id)){try{const r=await ver("rec",id);if(r?.b)IM.set(id,await abrirImagen(r.b))}catch(e){console.warn(e)}}}
  // Guarda una imagen nueva. Las muy grandes se reducen a 4000 puntos: alcanza para 300 ppp en carta.
- async function imagen(b){if(b.size>80e6)throw new Error("Esa imagen pesa demasiado (máximo 80 MB).");let im;try{im=await createImageBitmap(b)}catch(e){throw new Error("No pude abrir esa imagen. Usa JPG, PNG o WEBP.")}
+ async function imagen(b){if(b.size>80e6)throw new Error("Esa imagen pesa demasiado (máximo 80 MB).");let im;try{im=await createImageBitmap(b)}catch(e){throw new Error("No pude abrir esa imagen. Elígela otra vez, o usa JPG, PNG o WEBP.")}
   if(Math.max(im.width,im.height)>TOPE||!/^image\/(jpeg|png|webp)$/.test(b.type)){const k=Math.min(1,TOPE/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext("2d").drawImage(im,0,0,c.width,c.height);const t=b.type==="image/jpeg"?"image/jpeg":"image/png";b=await new Promise(r=>c.toBlob(r,t,.94));im=await createImageBitmap(b)}
   const id="r"+ProMod.id();await escribir([["rec",{id,b,f:Date.now()}]]);IM.set(id,im);return{id,w:im.width,h:im.height}}
  async function bytes(b,tipo){const id="r"+ProMod.id();await escribir([["rec",{id,b:new Blob([b],{type:tipo}),f:Date.now()}]]);return id}

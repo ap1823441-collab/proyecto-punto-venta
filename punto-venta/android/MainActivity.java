@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle estado) {
         registerPlugin(ImpresoraPlugin.class);
         super.onCreate(estado);
+        getBridge().getWebView().setWebChromeClient(new SelectorArchivos(getBridge()));
         // Fondo oscuro detrás de la barra de estado y la de navegación.
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF0B1220));
         getWindow().getDecorView().setBackgroundColor(0xFF0B1220);

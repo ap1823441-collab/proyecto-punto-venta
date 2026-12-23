@@ -65,7 +65,7 @@ const Pro=(()=>{
  let fsel=0;const foEl=()=>FO().pags[fsel]?.els[0];
  function encuadra(e,z=1,cx=.5,cy=.5){const im=ProAlm.rec(e.a),p=FO();if(!im)return;const k=im.width/im.height,r=p.w/p.h;let w=k>r?r/k:1,h=k>r?1:k/r;w/=z;h/=z;e.w=p.w;e.h=p.h;e.x=e.y=0;e.rec={w,h,x:Math.min(1-w,Math.max(0,cx-w/2)),y:Math.min(1-h,Math.max(0,cy-h/2))};e.z=z}
  // Android a veces entrega la foto antes de terminar de prepararla: si no abre, se copia y se intenta otra vez.
- async function abreFoto(f){for(let i=0;;i++){try{return await ProAlm.imagen(i?new Blob([await f.arrayBuffer()],{type:f.type}):f)}catch(e){if(i>3)throw e;Registro.anota("Foto, intento "+(i+1),e.message);await new Promise(r=>setTimeout(r,400*(i+1)))}}}
+ async function abreFoto(f){for(let i=0;;i++){try{return await ProAlm.imagen(i?new Blob([await f.arrayBuffer()],{type:f.type}):f)}catch(e){if(i>2)throw/image|imagen/i.test(e.message)?e:new Error("Android ya no deja leer esa foto. Elígela otra vez.");Registro.anota("Foto, intento "+(i+1),e.message);await new Promise(r=>setTimeout(r,400*(i+1)))}}}
  async function agregaFotos(L){let n=0;for(const f of L){try{const r=await abreFoto(f),e=ProMod.elemento("img",{a:r.id,n:f.name.slice(0,40)}),g=ProMod.pagina({els:[e],q:4});FO().pags.push(g);encuadra(e);fsel=FO().pags.length-1;n++}catch(e){falla(e)}}if(n)marca_(FO());pintaFotos()}
  // En Android la pantalla de fotografías la arma fotos.js con estas mismas funciones.
  const fotosM=()=>typeof ProFot!=="undefined"&&ProFot.es?ProFot:null;

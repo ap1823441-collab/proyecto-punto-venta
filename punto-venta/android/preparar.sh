@@ -3,7 +3,7 @@
 set -euo pipefail
 npx cap add android
 A=android-app/app/src/main
-cp android/MainActivity.java android/ImpresoraPlugin.java "$A/java/mx/palomina/pos/"
+cp android/MainActivity.java android/ImpresoraPlugin.java android/SelectorArchivos.java "$A/java/mx/palomina/pos/"
 for d in "$A"/res/mipmap-*dpi; do cp recursos/icon-chico.png "$d/ic_launcher.png"; cp recursos/icon-chico.png "$d/ic_launcher_round.png"; cp recursos/icon-frente.png "$d/ic_launcher_foreground.png"; done
 # Permisos de impresoras, cámara para escanear y visibilidad de WhatsApp (Android 11 o superior la exige).
 python3 - "$A/AndroidManifest.xml" <<'P'
