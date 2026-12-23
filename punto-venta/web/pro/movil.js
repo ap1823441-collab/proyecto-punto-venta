@@ -100,6 +100,9 @@ const ProMov=(()=>{
   new MutationObserver(marca).observe($("nom"),{childList:true,characterData:true,subtree:true});new MutationObserver(marca).observe($("estado"),{childList:true,characterData:true,subtree:true});new MutationObserver(marca).observe($("navi"),{childList:true,characterData:true,subtree:true});marca();aplica();listo=true;ProEd.elegir([...ProEd.sel]);lado();hojas();ProEd.ver()}
  const marca=()=>{const s=q(".mv-cab small");if(s)s.textContent=$("nom").textContent+" · "+$("estado").textContent;const a=q('.mv-cab [data-mv="campana"]');if(a)a.dataset.n=$("navi").textContent};
  function hojas(){const b=q(".mv-np");if(!b||!ProEd.p)return;const n=ProEd.p.pags.length,i=ProEd.pg;b.textContent=`${i+1} / ${n}`;q('[data-mvp="-1"]').disabled=!i;q('[data-mvp="1"]').disabled=i>=n-1}
+ // Soltar un arrastre de la hoja encima de un botón no cuenta como tocarlo (WebView 113 mandaba ese toque).
+ let solto=-1e9;for(const t of["pointerup","pointercancel"])addEventListener(t,e=>{if(e.target.closest?.(".pl-lz"))solto=e.timeStamp},true);
+ addEventListener("click",e=>{if(I&&e.timeStamp-solto<80&&e.target.closest?.(".mvp")&&!e.target.closest(".pl-lz")){e.stopImmediatePropagation();e.preventDefault()}},true);
  let menu_=false;addEventListener("click",()=>{menu_=document.body.classList.contains("masnav")},true);
  document.addEventListener("click",async e=>{if(!I||!e.target.closest)return;const b=e.target.closest("#impr [data-mv],#impr [data-mvp]");if(document.body.classList.contains("masnav")&&!e.target.closest('#nav,[data-mv="menu"]'))document.body.classList.remove("masnav");if(!b||b.disabled)return;if(b.dataset.mvp){ProEd.irPag(ProEd.pg+ +b.dataset.mvp);return}const[k,...a]=b.dataset.mv.split(":");try{await AX[k]?.(a.join(":"),b)}catch(x){Pro.falla(x)}});
  document.addEventListener("toggle",e=>{if(e.target.dataset?.mvdet)pagina.ab=e.target.open},true);
