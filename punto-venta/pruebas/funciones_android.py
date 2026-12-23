@@ -90,7 +90,7 @@ def menu(t):
         directo(exacto='Ir a otra sección'); directo(exacto=t); arriba(); return
     if t in BARRA: tocar(menu=True, exacto=t)
     else: tocar(menu=True, exacto='Más'); directo(exacto=t)
-    arriba()
+    if t != 'Impresión': arriba()  # en el Centro PRO deslizar mueve la hoja
 
 def abrir():
     adb('shell', 'cmd', 'statusbar', 'collapse')  # la cortina de notificaciones puede quedar abierta y tapar la app
@@ -259,7 +259,7 @@ def cola():
 def pro():
     """Editor PRO en el teléfono: diseñar, imprimir por Android, mandar al ticket y cobrar."""
     abrir(); menu('Impresión'); esperar(txt='Carta · 1 de 1')
-    directo(exacto='Insertar'); directo(exacto='Formas'); directo(exacto='Círculo'); esperar(txt='Carta · 1 de 1'); foto('IMG16')  # la hoja no cambia
+    directo(exacto='Insertar'); directo(exacto='Formas'); directo(exacto='Círculo'); esperar(txt='Carta · 1 de 1'); foto('IMG16'); directo(exacto='Deshacer')  # la hoja no cambia
     directo(exacto='Stickers'); directo(exacto='Crear sticker'); esperar(exacto='Editor de stickers'); esperar(exacto='Corazón'); foto('IMG10'); directo(exacto='Corazón'); directo(exacto='Cerrar panel'); directo(exacto='Insertar'); directo(exacto='Formas'); directo(exacto='Rectángulo')
     directo(exacto='Agregar a hoja'); esperar(txt='como máximo'); directo(exacto='10'); esperar(exacto='Agregar 10'); foto('IMG17'); directo(exacto='Agregar 10'); esperar(txt='10 stickers agregados de 5 × 5 cm'); esperar(txt='Carta · 1 de 1'); foto('IMG18'); time.sleep(4)
     directo(exacto='Insertar'); directo(exacto='Marcos'); directo(exacto='Insertar marco'); directo(exacto='Editar'); esperar(txt='No se puede modificar'); directo(exacto='Repetir en la hoja'); directo(exacto='Llenar la hoja'); esperar(txt='acomodados de 10 × 15 cm'); foto('IMG13'); time.sleep(5)

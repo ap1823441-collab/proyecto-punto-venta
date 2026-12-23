@@ -94,8 +94,8 @@ const ProMov=(()=>{
  function refresca(){marca();lado();marcaSel()}
  function hojas(){const b=q(".mv-chip"),p=ProEd.p;if(!b||!p)return;const n=p.pags.length;b.dataset.mv=tal()?"ver:forma":"ver:pagina";b.classList.toggle("ojo_",!!recta(p));b.innerHTML=`${ic(tal()?"regla":"hoja_")}<span>${recta(p)?"⚠️ Hoja recortada":(ProMed.cual(p.w,p.h)&&!tal()?ProMed.nombre(p.w,p.h):ProMed.texto(p.w,p.h,p.u))+(tal()?"":` · ${ProEd.pg+1} de ${n}`)}</span>`}
  // Soltar un arrastre de la hoja encima de un botón no cuenta como tocarlo (WebView 113 mandaba ese toque).
- let solto=-1e9;for(const t of["pointerup","pointercancel"])addEventListener(t,e=>{if(e.target.closest?.(".pl-lz"))solto=e.timeStamp},true);
- addEventListener("click",e=>{if(I&&e.timeStamp-solto<80&&e.target.closest?.(".mvp")&&!e.target.closest(".pl-lz")){e.stopImmediatePropagation();e.preventDefault()}},true);
+ let solto=-1e9,dedo_=-9;for(const t of["pointerup","pointercancel"])addEventListener(t,e=>{if(e.target.closest?.(".pl-lz")){solto=e.timeStamp;dedo_=e.pointerId}},true);
+ addEventListener("click",e=>{if(I&&e.timeStamp-solto<80&&(e.pointerId===dedo_||!(e.pointerId>=0))&&e.target.closest?.(".mvp")&&!e.target.closest(".pl-lz")){e.stopImmediatePropagation();e.preventDefault()}},true);
  let menu_=false;addEventListener("click",()=>{menu_=document.body.classList.contains("masnav")},true);
  document.addEventListener("click",async e=>{if(!I||!e.target.closest)return;const b=e.target.closest("#impr [data-mv]");if(document.body.classList.contains("masnav")&&!e.target.closest('#nav,[data-mv="menu"]'))document.body.classList.remove("masnav");if(!b||b.disabled)return;const[k,...a]=b.dataset.mv.split(":");try{await AX[k]?.(a.join(":"),b)}catch(x){Pro.falla(x)}});
  document.addEventListener("toggle",e=>{if(e.target.dataset?.mvdet)pagina.ab=e.target.open},true);
