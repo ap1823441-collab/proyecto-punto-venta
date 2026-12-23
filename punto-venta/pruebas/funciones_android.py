@@ -215,8 +215,9 @@ def archivos():
 
 def pro():
     """Editor PRO en el teléfono: diseñar, imprimir por Android, mandar al ticket y cobrar."""
-    abrir(); menu('Impresión'); directo(exacto='Diseñar y editar'); time.sleep(2); directo(exacto='Texto'); esperar(exacto='Más de texto'); arriba(); foto('IMG10')
+    abrir(); menu('Impresión'); directo(exacto='Diseñar y editar'); time.sleep(2); directo(exacto='Texto'); esperar(exacto='Más de texto'); foto('IMG10')
     n = [n for n in ver() if n['txt'].strip() == 'Imprimir' and n['y'] < ALTO * .93]; adb('shell', 'input', 'tap', str(n[0]['x']), str(n[0]['y'])); time.sleep(1); esperar(txt='Configuración de impresión')
+    for _ in range(2): adb('shell', 'input', 'swipe', str(ANCHO // 2), str(int(ALTO * .77)), str(ANCHO // 2), str(int(ALTO * .4)), '300'); time.sleep(.6)
     n = [n for n in ver() if n['txt'].strip() == 'Imprimir' and n['y'] < ALTO * .93][-1]; adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); paquete_visible('printspooler', 40); time.sleep(4); foto('IMG11')
     for _ in range(4):
         if P in adb('shell', 'dumpsys', 'window').split('mCurrentFocus')[1][:120]: break
