@@ -1,0 +1,33 @@
+name: Diagnóstico pantalla
+on: { push: { branches: ["diag/**"] } }
+permissions: { contents: read }
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { v: [igual, apagado, plano, sinsombra, sinsinc, cpu, sinanim, orden, sinlienzo, plano-sinsombra-sinsinc-cpu-sinanim-orden] }
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download android-v1.6.33 --repo "$GITHUB_REPOSITORY" --pattern COBRIVO-POS.apk --output base.apk
+          python3 diag/variar.py "${{ matrix.v }}" base.apk v.apk
+          T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          keytool -genkeypair -keystore k.p12 -storetype PKCS12 -storepass prueba123 -alias p -keyalg RSA -keysize 2048 -validity 30 -dname CN=Prueba
+          "$T/zipalign" -p -f 4 v.apk w.apk; "$T/apksigner" sign --ks k.p12 --ks-pass pass:prueba123 --out x.apk w.apk
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          sudo apt-get install -yqq python3-pil > /dev/null
+      - uses: reactivecircus/android-emulator-runner@v2
+        env: { V: "${{ matrix.v }}", IPP: x, COLA: /tmp }
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb install -r x.apk
+            timeout 500 python3 diag/ver.py
