@@ -22,7 +22,9 @@ def ver():
         adb('shell', 'rm', '-f', '/sdcard/v.xml'); adb('shell', 'uiautomator', 'dump', '/sdcard/v.xml')
         s = adb('shell', 'cat', '/sdcard/v.xml')
         if '<hierarchy' in s:
-            return nodos(s[s.index('<'):])
+            L = nodos(s[s.index('<'):]); w = [n for n in L if n['txt'].strip() == 'Wait' and n['pkg'] == 'android']
+            if not w: return L
+            print('aviso ajeno cerrado:', [n['txt'] for n in L if 'respond' in n['txt']], flush=True); adb('shell', 'input', 'tap', str(w[0]['x']), str(w[0]['y'])); time.sleep(2); continue
         time.sleep(1)
     global visto
     if not visto:
@@ -105,6 +107,7 @@ def prueba(nombre, f):
     except Exception as e:
         ok, det = False, str(e)
         if f in UNA_VEZ_MAS:  # otra app del teléfono virtual pudo interrumpir: se reabre, se entra y se repite una sola vez
+            for l in [l for l in adb('logcat', '-d', '-b', 'all', '-t', '6000').splitlines() if re.search(r'am_kill|lowmemorykiller|has died|ANR in|FATAL EXCEPTION|START u0|am_crash|Killing|am_proc_died|Fatal signal|wm_on_stop|am_low_memory', l)][-35:]: print('  ', l[:220])
             print('reintento:', nombre, '|', det, flush=True); foto(f'IMGR{len(res) + 1}')
             try: adb('shell', 'am', 'force-stop', P); abrir(); esperar(id='lu'); entrar(False); esperar(txt='Panel principal'); f(); ok, det = True, '(al segundo intento)'
             except Exception as e2: det += ' | segundo intento: ' + str(e2)
