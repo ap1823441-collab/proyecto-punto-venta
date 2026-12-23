@@ -72,3 +72,13 @@ Respaldo: etiqueta `respaldo-1.6-antes-de-fase2`.
 - Imprimir en papel y medir con regla; probar en teléfonos físicos.
 - «Repetir en la hoja» acomoda sobre toda la página: si ya hay otras cosas, puede encimarse. «Agregar a hoja» sí respeta lo que ya está.
 - Stickers y diseños se guardan en cada teléfono.
+
+# Fotografías en Android
+
+Respaldo: etiqueta `respaldo-1.7-antes-de-fotos`.
+
+- **Nuevo:** `web/pro/fotos.js`. **Modificados:** `hojas.js` (cálculo por hoja), `pro.js` (enlace), `movil.css`, `index.html` y pruebas.
+- El contador es fotografías por hoja. «Juegos de hojas» sigue aparte y abajo se lee la cuenta completa.
+- «Llenar» y «Separación» salieron de Configuración de impresión.
+- La vista previa, el PDF y la impresora usan el mismo cálculo, `ProHoj.plan`.
+- Pruebas: 174 de 174 en Android simulado con PDF medido; computadora 139 pantallas, 0 diferencias.

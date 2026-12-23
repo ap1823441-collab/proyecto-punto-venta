@@ -276,6 +276,17 @@ def pro():
     for t in ('Plantillas', 'PDF, Word y Excel', 'Hoja de fotos', 'Historial', 'Tarifas'):  # cada módulo abre encima y regresa al diseño
         directo(exacto='Diseños'); esperar(exacto='Copias rápidas'); directo(exacto=t); esperar(exacto='Volver al diseño'); time.sleep(1.5); directo(exacto='Volver al diseño'); esperar(exacto='IA Diseño')
     foto('IMG14')
+    try: fotografias()
+    except Exception as e: print('FOTOS sin completar:', str(e)[:300], [n['txt'] for n in ver() if n['txt'].strip()][:40]); abrir()
+
+def fotografias():
+    """Elige una foto real con el selector de Android y prueba cantidad, llenar y filas."""
+    from PIL import Image; im = Image.new('RGB', (900, 700)); im.putdata([(x * 255 // 900, y * 255 // 700, 160) for y in range(700) for x in range(900)]); im.save('/tmp/cobrivofoto.jpg'); adb('push', '/tmp/cobrivofoto.jpg', '/sdcard/Download/cobrivofoto.jpg'); adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file:///sdcard/Download/cobrivofoto.jpg'); time.sleep(3)
+    directo(exacto='Diseños'); directo(exacto='Hoja de fotos'); directo(txt='Agregar fotos'); time.sleep(4); L = ver(); print('selector:', [n['txt'] for n in L if n['txt'].strip()][:25]); r = [n for n in L if 'cobrivofoto' in n['txt'] and n['w'] > 10]
+    if not r: r = [n for n in L if ('Photo taken' in n['txt'] or n['txt'].endswith('.jpg')) and n['w'] > 10]
+    adb('shell', 'input', 'tap', str(r[0]['x']), str(r[0]['y'])); time.sleep(3); b = [n for n in ver() if n['txt'].strip() in ('Select', 'Open', 'SELECT', 'OPEN', 'Add', 'Add (1)')]
+    if b: adb('shell', 'input', 'tap', str(b[0]['x']), str(b[0]['y'])); time.sleep(2)
+    esperar(txt='Foto seleccionada'); esperar(txt='Llenar toda la hoja'); esperar(txt='máximo'); foto('IMG20'); directo(exacto='6'); esperar(txt='6'); foto('IMG21'); print('FOTOS: elegidas y acomodadas en Android')
 
 def barra():
     """La hora y la batería deben leerse: fondo oscuro con íconos claros."""
