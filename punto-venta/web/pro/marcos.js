@@ -19,6 +19,14 @@ const ProMar=(()=>{
  function acomodar({W,H,mg=0,sep=0,w,h,modo="auto",centro=true,n=0},Med=ProMed){let L=Med.lugares({w:W,h:H,mg,sep,girar:modo==="auto"},w,h);const max=L.length;if(modo==="v")L.sort((a,b)=>Math.abs(a.x-b.x)>.01?a.x-b.x:a.y-b.y);if(n)L=L.slice(0,n);if(!L.length)return{max:0,L:[]};
   const x0=Math.min(...L.map(o=>o.x)),y0=Math.min(...L.map(o=>o.y)),x1=Math.max(...L.map(o=>o.x+o.w)),y1=Math.max(...L.map(o=>o.y+o.h)),dx=centro?(W-x1-x0)/2:mg-x0,dy=centro?(H-y1-y0)/2:mg-y0;
   return{max,L:L.map(o=>({x:o.x+dx+(o.w-w)/2,y:o.y+dy+(o.h-h)/2,w,h,r:o.r}))}}
- return{MARCOS,CAT,MEDIDAS,FORMAS,crear,acomodar}
+ // Lugares para poner piezas en una hoja que ya puede tener cosas. No cambia ninguna medida ni encima nada.
+ // ori: auto, v (derecho) o h (girado 90°). filas y cols solo se usan en modo reja. ocupa: cajas {x,y,w,h} que ya están puestas.
+ function repartir({W,H,mg=0,sep=0,w,h,ori="auto",filas=0,cols=0,centro=true,n=0,ocupa=[]},Med=ProMed){const gi=ori==="h",cw=gi?h:w,ch=gi?w:h,an=W-2*mg,al=H-2*mg,cab=(t,p)=>Math.max(0,Math.floor((t+sep+.05)/(p+sep))),mc=cab(an,cw),mf=cab(al,ch);let L;
+  if(filas||cols){const c=Math.min(cols||mc,mc),f=Math.min(filas||mf,mf);L=[];for(let j=0;j<f;j++)for(let i=0;i<c;i++)L.push({x:mg+i*(cw+sep),y:mg+j*(ch+sep),w:cw,h:ch,r:gi?90:0})}
+  else L=Med.lugares({w:W,h:H,mg,sep,girar:ori==="auto"},cw,ch).map(o=>({...o,r:gi?90:o.r}));
+  if(!L.length)return{max:0,mc,mf,L:[]};const libre=o=>!ocupa.some(b=>o.x<b.x+b.w-.05&&b.x<o.x+o.w-.05&&o.y<b.y+b.h-.05&&b.y<o.y+o.h-.05),mueve=(L,ce)=>{const x0=Math.min(...L.map(o=>o.x)),y0=Math.min(...L.map(o=>o.y)),dx=ce?(W-Math.max(...L.map(o=>o.x+o.w))-x0)/2:mg-x0,dy=ce?(H-Math.max(...L.map(o=>o.y+o.h))-y0)/2:mg-y0;return L.map(o=>({...o,x:o.x+dx,y:o.y+dy}))};
+  L.sort((a,b)=>Math.abs(a.y-b.y)>.01?a.y-b.y:a.x-b.x);let R=mueve(L,centro).filter(libre);const S=mueve(L,false).filter(libre);if(S.length>R.length)R=S;const max=R.length;if(n)R=R.slice(0,n);if(centro&&!ocupa.length&&R.length&&R.length<L.length)R=mueve(R,true);
+  return{max,mc,mf,L:R.map(o=>({x:o.x+(o.w-w)/2,y:o.y+(o.h-h)/2,w,h,r:o.r}))}}
+ return{MARCOS,CAT,MEDIDAS,FORMAS,crear,acomodar,repartir}
 })();
 if(typeof module!=="undefined")module.exports=ProMar;

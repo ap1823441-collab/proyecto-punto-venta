@@ -167,7 +167,7 @@ def boton(id):
     n = esperar(id=id); adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); time.sleep(1)
 
 def centro():
-    if not [n for n in ver() if n['id'] == 'ci-imprimir']: menu('Impresión'); esperar(exacto='Formas y marcos'); foto('IMG15'); directo(exacto='Más'); enpanel('Impresión rápida'); esperar(exacto='Volver al diseño'); tocar(txt='Ventas y encargos'); esperar(id='ci-imprimir')
+    if not [n for n in ver() if n['id'] == 'ci-imprimir']: menu('Impresión'); esperar(exacto='IA Diseño'); foto('IMG15'); directo(exacto='Diseños'); enpanel('Copias rápidas'); esperar(exacto='Volver al diseño'); tocar(txt='Ventas y encargos'); esperar(id='ci-imprimir')
 
 def atras_a_app():
     for _ in range(4):
@@ -258,8 +258,12 @@ def cola():
 
 def pro():
     """Editor PRO en el teléfono: diseñar, imprimir por Android, mandar al ticket y cobrar."""
-    abrir(); menu('Impresión'); directo(exacto='Formas y marcos'); esperar(txt='Medida fija'); foto('IMG10'); directo(txt='Corazón'); directo(exacto='Insertar'); esperar(txt='No se puede modificar'); directo(exacto='Acomodar en la hoja'); directo(exacto='Llenar la hoja'); esperar(txt='acomodados de 10 × 15 cm'); foto('IMG13'); time.sleep(5)
-    directo(exacto='Imprimir'); esperar(txt='Configuración de impresión')
+    abrir(); menu('Impresión'); esperar(txt='Carta · 1 de 1')
+    directo(exacto='Insertar'); directo(exacto='Formas'); directo(exacto='Círculo'); esperar(txt='Carta · 1 de 1'); foto('IMG16')  # la hoja no cambia
+    directo(exacto='Stickers'); directo(exacto='Crear sticker'); esperar(exacto='Editor de stickers'); esperar(exacto='Corazón'); foto('IMG10'); directo(exacto='Corazón'); directo(exacto='Cerrar panel'); directo(exacto='Insertar'); directo(exacto='Formas'); directo(exacto='Rectángulo')
+    directo(exacto='Agregar a hoja'); esperar(txt='como máximo'); directo(exacto='10'); esperar(exacto='Agregar 10'); foto('IMG17'); directo(exacto='Agregar 10'); esperar(txt='10 stickers agregados de 5 × 5 cm'); esperar(txt='Carta · 1 de 1'); foto('IMG18'); time.sleep(4)
+    directo(exacto='Insertar'); directo(exacto='Marcos'); directo(exacto='Insertar marco'); directo(exacto='Editar'); esperar(txt='No se puede modificar'); directo(exacto='Repetir en la hoja'); directo(exacto='Llenar la hoja'); esperar(txt='acomodados de 10 × 15 cm'); foto('IMG13'); time.sleep(5)
+    directo(exacto='IA Diseño'); directo(exacto='Acomodar todo'); time.sleep(2); foto('IMG19'); directo(exacto='Imprimir'); esperar(txt='Configuración de impresión')
     n = [n for n in ver() if n['txt'].strip() == 'Imprimir' and n['cls'].endswith('Button') and n['w'] > 10 and n['y'] < ALTO * .9][-1]; antes = cola(); adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); fin = time.time() + 90  # va a la impresora predeterminada, conectada en una prueba anterior
     while time.time() < fin and not cola() - antes: time.sleep(1)
     nuevos = [(x, os.path.getsize(x), open(x, 'rb').read(5)) for x in cola() - antes]; print('diseño en la impresora:', nuevos); foto('IMG11')
@@ -269,9 +273,8 @@ def pro():
         if [n for n in ver() if 'Agregado al ticket: $5.00' in n['txt']]: break
     else: raise RuntimeError('No se agregó al ticket')
     foto('IMG12'); directo(txt='Ir a cobrar'); esperar(txt='a color tamaño Carta'); tocar(id='cobrar'); esperar(txt='Venta guardada'); menu('Impresión')
-    for t in ('Plantillas', 'Documentos', 'Fotografías', 'Stickers y etiquetas', 'Historial', 'Tarifas'):  # cada módulo abre encima y regresa al diseño
-        if not [n for n in ver() if n['txt'].strip() == 'Más herramientas' and n['w'] > 10]: directo(exacto='Más')
-        enpanel(t); esperar(exacto='Volver al diseño'); time.sleep(1.5); directo(exacto='Volver al diseño'); esperar(exacto='Formas y marcos')
+    for t in ('Plantillas', 'PDF, Word y Excel', 'Hoja de fotos', 'Historial', 'Tarifas'):  # cada módulo abre encima y regresa al diseño
+        directo(exacto='Diseños'); esperar(exacto='Copias rápidas'); directo(exacto=t); esperar(exacto='Volver al diseño'); time.sleep(1.5); directo(exacto='Volver al diseño'); esperar(exacto='IA Diseño')
     foto('IMG14')
 
 def barra():

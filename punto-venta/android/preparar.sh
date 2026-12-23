@@ -35,5 +35,5 @@ assert n == 1 and k >= 2, (n, k); print(s); open(f, 'w').write(s)
 f = d + '/ic_launcher_background.xml'
 if os.path.exists(f): s = re.sub(r'#[0-9A-Fa-f]{6,8}', '#0B3FB8', open(f).read()); open(f, 'w').write(s)
 P
-sed -i -E "s/versionCode [0-9]+/versionCode ${1:-1}/; s/versionName \"[^\"]*\"/versionName \"1.6.${1:-1}\"/" android-app/app/build.gradle
+sed -i -E "s/versionCode [0-9]+/versionCode ${1:-1}/; s/versionName \"[^\"]*\"/versionName \"1.7.${1:-1}\"/" android-app/app/build.gradle
 npx cap sync android
