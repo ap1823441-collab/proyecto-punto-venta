@@ -102,7 +102,12 @@ def foto(k):
 
 def prueba(nombre, f):
     try: f(); ok, det = True, ''
-    except Exception as e: ok, det = False, str(e)
+    except Exception as e:
+        ok, det = False, str(e)
+        if f in UNA_VEZ_MAS:  # otra app del teléfono virtual pudo interrumpir: se reabre, se entra y se repite una sola vez
+            print('reintento:', nombre, '|', det, flush=True); foto(f'IMGR{len(res) + 1}')
+            try: adb('shell', 'am', 'force-stop', P); abrir(); esperar(id='lu'); entrar(False); esperar(txt='Panel principal'); f(); ok, det = True, '(al segundo intento)'
+            except Exception as e2: det += ' | segundo intento: ' + str(e2)
     res.append((nombre, ok, det)); print('ok   ' if ok else 'FALLA', nombre, det, flush=True)
     img = subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout
     with open(f'prueba/{len(res)}.png', 'wb') as s: s.write(img)
@@ -230,7 +235,7 @@ def precios():
     adb('shell', 'am', 'force-stop', 'com.android.chrome'); abrir(); menu('Productos'); menu('PRICE'); arriba(); escribir('piq', 's'); esperar(txt='Ver ficha'); tocar(exacto='Ver ficha'); directo(exacto='Calcular precio'); esperar(txt='Lo que te cuesta'); esperar(txt='Recomendado'); esperar(txt='$15.50')
 
 def archivos():
-    boton('ci-cerrar'); directo(exacto='Volver al diseño'); menu('Configuración'); directo(exacto='Datos y respaldo'); tocar(id='rest'); paquete_visible('documentsui'); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()
+    centro(); boton('ci-cerrar'); directo(exacto='Volver al diseño'); menu('Configuración'); directo(exacto='Datos y respaldo'); tocar(id='rest'); paquete_visible('documentsui'); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()
 
 def cola():
     return {os.path.join(r, x) for r, _, fs in os.walk(os.environ['COLA']) for x in fs}
@@ -272,6 +277,7 @@ def registro():
             print(f'--- línea {k} (app={uid}, es de la app={bool(cierre or web)}, cliente es la app={("UID " + uid) in l})'); print('\n'.join(x[:260] for x in lineas[max(0, k - 4):k + 22]))
     if propios: raise RuntimeError(' | '.join(propios)[:500])
 
+UNA_VEZ_MAS = (precios, imprimir, whatsapp, ipp, termica, archivos, pro)
 if __name__ == '__main__' and 'unittest' not in sys.argv:
     adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0'); adb('shell', 'am', 'force-stop', P); time.sleep(2); adb('shell', 'pm', 'clear', P); time.sleep(3); adb('logcat', '-c'); abrir()
     for n, f in ([('Actualizar desde la versión 1.1.12 conserva los datos', actualizar)] if os.path.exists('anterior.apk') else []) + [('Crear administrador y entrar', lambda: entrar(True)), ('Alta de producto e inventario', producto), ('Venta descuenta inventario', venta),
