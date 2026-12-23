@@ -213,15 +213,19 @@ def precios():
 def archivos():
     boton('ci-cerrar') ; esperar(txt='Impresión'); menu('Configuración'); directo(exacto='Datos y respaldo'); tocar(id='rest'); paquete_visible('documentsui'); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()
 
+def cola():
+    return {os.path.join(r, x) for r, _, fs in os.walk(os.environ['COLA']) for x in fs}
+
 def pro():
     """Editor PRO en el teléfono: diseñar, imprimir por Android, mandar al ticket y cobrar."""
     abrir(); menu('Impresión'); directo(exacto='Diseñar y editar'); time.sleep(2); directo(exacto='Texto'); esperar(exacto='Más de texto'); foto('IMG10')
     n = [n for n in ver() if n['txt'].strip() == 'Imprimir' and n['y'] < ALTO * .93]; adb('shell', 'input', 'tap', str(n[0]['x']), str(n[0]['y'])); time.sleep(1); esperar(txt='Configuración de impresión')
     for _ in range(2): adb('shell', 'input', 'swipe', str(ANCHO // 2), str(int(ALTO * .77)), str(ANCHO // 2), str(int(ALTO * .4)), '300'); time.sleep(.6)
-    n = [n for n in ver() if n['txt'].strip() == 'Imprimir' and n['y'] < ALTO * .93][-1]; adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); paquete_visible('printspooler', 40); time.sleep(4); foto('IMG11')
-    for _ in range(4):
-        if P in adb('shell', 'dumpsys', 'window').split('mCurrentFocus')[1][:120]: break
-        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    n = [n for n in ver() if n['txt'].strip() == 'Imprimir' and n['y'] < ALTO * .93][-1]; antes = cola(); adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); fin = time.time() + 90  # va a la impresora predeterminada, conectada en una prueba anterior
+    while time.time() < fin and not cola() - antes: time.sleep(1)
+    nuevos = [(x, os.path.getsize(x), open(x, 'rb').read(5)) for x in cola() - antes]; print('diseño en la impresora:', nuevos); foto('IMG11')
+    if not any(z > 3000 and c in (b'%PDF-', b'RaS2P') for _, z, c in nuevos): raise RuntimeError('El diseño no llegó a la impresora')
+    time.sleep(5)
     directo(txt='Agregar al ticket'); esperar(txt='Agregado al ticket: $5.00'); foto('IMG12'); directo(txt='Ir a cobrar'); esperar(txt='Impresiones a color'); tocar(id='cobrar'); esperar(txt='Venta guardada')
     menu('Impresión'); directo(exacto='Diseñar y editar'); time.sleep(1)
 
