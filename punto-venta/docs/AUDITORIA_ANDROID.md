@@ -83,3 +83,4 @@ Respaldo: etiqueta `respaldo-1.7-antes-de-fotos`.
 - La vista previa, el PDF y la impresora usan el mismo cálculo, `ProHoj.plan`.
 - **Nuevo:** `android/SelectorArchivos.java`: copia el archivo elegido antes de abrirlo, porque el acceso temporal de Android a veces caduca.
 - Pruebas: 176 de 176 en Android simulado con PDF medido; computadora 139 pantallas, 0 diferencias.
+- Android 14 virtual con el APK firmado (1.7.43): 17 de 17, incluida la elección de tres fotos reales.
