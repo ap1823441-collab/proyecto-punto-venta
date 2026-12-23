@@ -276,13 +276,11 @@ def pro():
     for t in ('Plantillas', 'PDF, Word y Excel', 'Hoja de fotos', 'Historial', 'Tarifas'):  # cada módulo abre encima y regresa al diseño
         directo(exacto='Diseños'); esperar(exacto='Copias rápidas'); directo(exacto=t); esperar(exacto='Volver al diseño'); time.sleep(1.5); directo(exacto='Volver al diseño'); esperar(exacto='IA Diseño')
     foto('IMG14')
-    try: fotografias()
-    except Exception as e: print('FOTOS sin completar:', str(e)[:300], [n['txt'] for n in ver() if n['txt'].strip()][:40]); abrir()
 
 def fotografias():
     """Elige una foto real con el selector de Android y prueba cantidad, llenar y filas."""
     from PIL import Image; im = Image.new('RGB', (900, 700)); im.putdata([(x * 255 // 900, y * 255 // 700, 160) for y in range(700) for x in range(900)]); im.save('/tmp/cobrivofoto.jpg'); adb('push', '/tmp/cobrivofoto.jpg', '/sdcard/Download/cobrivofoto.jpg'); adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file:///sdcard/Download/cobrivofoto.jpg'); time.sleep(3)
-    directo(exacto='Diseños'); directo(exacto='Hoja de fotos'); directo(txt='Agregar fotos'); time.sleep(4); L = ver(); print('selector:', [n['txt'] for n in L if n['txt'].strip()][:25]); r = [n for n in L if 'cobrivofoto' in n['txt'] and n['w'] > 10]
+    abrir(); menu('Impresión'); directo(exacto='Diseños'); directo(exacto='Hoja de fotos'); directo(txt='Agregar fotos'); time.sleep(4); L = ver(); print('selector:', [n['txt'] for n in L if n['txt'].strip()][:25]); r = [n for n in L if 'cobrivofoto' in n['txt'] and n['w'] > 10]
     if not r: r = [n for n in L if ('Photo taken' in n['txt'] or n['txt'].endswith('.jpg')) and n['w'] > 10]
     adb('shell', 'input', 'tap', str(r[0]['x']), str(r[0]['y'])); time.sleep(3); b = [n for n in ver() if n['txt'].strip() in ('Select', 'Open', 'SELECT', 'OPEN', 'Add', 'Add (1)')]
     if b: adb('shell', 'input', 'tap', str(b[0]['x']), str(b[0]['y'])); time.sleep(2)
@@ -311,11 +309,11 @@ def registro():
             print(f'--- línea {k} (app={uid}, es de la app={bool(cierre or web)}, cliente es la app={("UID " + uid) in l})'); print('\n'.join(x[:260] for x in lineas[max(0, k - 4):k + 22]))
     if propios: raise RuntimeError(' | '.join(propios)[:500])
 
-UNA_VEZ_MAS = (precios, imprimir, whatsapp, ipp, termica, archivos, pro)
+UNA_VEZ_MAS = (precios, imprimir, whatsapp, ipp, termica, archivos, pro)  # fotografias no se repite: ahí se escondió una falla real
 if __name__ == '__main__' and 'unittest' not in sys.argv:
     adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0'); adb('shell', 'am', 'force-stop', P); time.sleep(2); adb('shell', 'pm', 'clear', P); time.sleep(3); adb('logcat', '-c'); abrir()
     for n, f in ([('Actualizar desde la versión 1.1.12 conserva los datos', actualizar)] if os.path.exists('anterior.apk') else []) + [('Crear administrador y entrar', lambda: entrar(True)), ('Alta de producto e inventario', producto), ('Venta descuenta inventario', venta),
-                 ('Los datos siguen tras cerrar la app', persistencia), ('Abrir caja, vender y cuadrar el efectivo', caja), ('Permiso y cámara del escáner', escaner), ('Investigador de precios y calculadora', precios), ('Impresión con la ventana de Android', imprimir), ('Archivo entregado a WhatsApp (receptor de prueba)', whatsapp), ('Impresión directa IPP por red', ipp), ('Impresión directa ESC/POS por red', termica), ('Abre el selector de archivos', archivos), ('Editor PRO: diseñar, imprimir y cobrar', pro), ('La barra de estado se lee', barra), ('Sin errores críticos en Logcat', registro)]: prueba(n, f)
+                 ('Los datos siguen tras cerrar la app', persistencia), ('Abrir caja, vender y cuadrar el efectivo', caja), ('Permiso y cámara del escáner', escaner), ('Investigador de precios y calculadora', precios), ('Impresión con la ventana de Android', imprimir), ('Archivo entregado a WhatsApp (receptor de prueba)', whatsapp), ('Impresión directa IPP por red', ipp), ('Impresión directa ESC/POS por red', termica), ('Abre el selector de archivos', archivos), ('Editor PRO: diseñar, imprimir y cobrar', pro), ('Fotografías: elegir, llenar y cantidad por hoja', fotografias), ('La barra de estado se lee', barra), ('Sin errores críticos en Logcat', registro)]: prueba(n, f)
     bien = all(o for _, o, _ in res)
     open('prueba/resultado.md', 'w').write('Pruebas en Android 14 virtual:\n\n' + '\n'.join(f"- {'✅' if o else '❌'} {n}{': ' + d if d else ''}" for n, o, d in res) + '\n- ⚪ No se prueban aquí: papel real, Bluetooth, USB, WhatsApp real y Supabase.\n')
     open('prueba/funciones.txt', 'w').write('si' if bien else 'no')

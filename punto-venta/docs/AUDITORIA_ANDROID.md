@@ -81,4 +81,4 @@ Respaldo: etiqueta `respaldo-1.7-antes-de-fotos`.
 - El contador es fotografías por hoja. «Juegos de hojas» sigue aparte y abajo se lee la cuenta completa.
 - «Llenar» y «Separación» salieron de Configuración de impresión.
 - La vista previa, el PDF y la impresora usan el mismo cálculo, `ProHoj.plan`.
-- Pruebas: 175 de 175 en Android simulado con PDF medido; computadora 139 pantallas, 0 diferencias.
+- Pruebas: 176 de 176 en Android simulado con PDF medido; computadora 139 pantallas, 0 diferencias.
