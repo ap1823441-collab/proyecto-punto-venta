@@ -102,7 +102,11 @@ def prueba(nombre, f):
         t = base64.b64encode(img).decode(); print('\n'.join(f'IMG{len(res) if ok else "F" + str(len(res))} ' + t[i:i + 3000] for i in range(0, len(t), 3000)))
 
 def entrar(primera):
-    if primera: tocar(txt='Usar solo en este equipo'); esperar(txt='Crea tu administrador')
+    for i in range(4 if primera else 0):  # recién abierta, a veces se pierde el primer toque
+        if i == 0 or [n for n in ver() if 'Usar solo en este equipo' in n['txt']]: tocar(txt='Usar solo en este equipo')
+        try: esperar(txt='Crea tu administrador', seg=12); break
+        except RuntimeError:
+            if i == 3: raise
     escribir('lu', 'Ana'); escribir('lp', 'prueba1234')
     if primera: escribir('lr', 'sol')
     tocar(id='lbtn'); esperar(txt='Cerrar sesión')
@@ -175,6 +179,11 @@ def termica():
     if not (b.startswith(b'\x1b@\x1dv0\0\x48\0') and b.endswith(b'\x1dVB\0')): raise RuntimeError('El ticket llegó mal')
 
 def actualizar():
+    try: sube_version()
+    except Exception:  # que un tropiezo aquí no deje la versión vieja puesta para las demás pruebas
+        adb('uninstall', P); adb('install', 'apk/COBRIVO-POS.apk'); adb('shell', 'pm', 'clear', P); time.sleep(3); abrir(); raise
+
+def sube_version():
     """Instala la versión publicada anterior, guarda datos y pone la nueva encima, como lo hará el usuario."""
     adb('uninstall', P); adb('install', 'anterior.apk'); abrir(); entrar(True)
     tocar(menu=True, txt='Productos'); arriba()
