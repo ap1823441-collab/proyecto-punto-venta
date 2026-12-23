@@ -29,7 +29,7 @@ def ver():
     global visto
     if not visto:
         visto = True
-        for c in ('adb devices', 'pgrep -a qemu | cut -c1-120', 'free -m', 'uptime', 'adb shell uptime', "adb shell dumpsys window | grep -m2 mCurrentFocus", 'adb logcat -d -t 60 | cut -c1-200', 'sudo dmesg | tail -8'): print('$', c, '\n' + subprocess.run(c, shell=True, capture_output=True, text=True, errors='replace', timeout=90).stdout, flush=True)
+        for c in ('adb devices', 'pgrep -a qemu | cut -c1-120', 'free -m', 'uptime', 'adb shell uptime', "adb shell dumpsys window | grep -m2 mCurrentFocus", 'adb logcat -d -t 60 | cut -c1-200', 'sudo dmesg | tail -8'): print('$', c, '\n' + subprocess.run('timeout 20 ' + c if not c.startswith('sudo') else c, shell=True, capture_output=True, text=True, errors='replace').stdout, flush=True)
     raise RuntimeError('No se pudo leer la pantalla')
 
 def cumple(n, id=None, txt=None, cls=None, exacto=None):
@@ -107,7 +107,7 @@ def prueba(nombre, f):
     except Exception as e:
         ok, det = False, str(e)
         if f in UNA_VEZ_MAS:  # otra app del teléfono virtual pudo interrumpir: se reabre, se entra y se repite una sola vez
-            for l in [l for l in adb('logcat', '-d', '-b', 'all', '-t', '6000').splitlines() if re.search(r'am_kill|lowmemorykiller|has died|ANR in|FATAL EXCEPTION|START u0|am_crash|Killing|am_proc_died|Fatal signal|wm_on_stop|am_low_memory', l)][-35:]: print('  ', l[:220])
+            for l in [l for l in subprocess.run(['timeout', '25', 'adb', 'logcat', '-d', '-b', 'all', '-t', '6000'], capture_output=True, text=True, errors='replace').stdout.splitlines() if re.search(r'am_kill|lowmemorykiller|has died|ANR in|FATAL EXCEPTION|START u0|am_crash|Killing|am_proc_died|Fatal signal|wm_on_stop|am_low_memory', l)][-35:]: print('  ', l[:220])
             print('reintento:', nombre, '|', det, flush=True); foto(f'IMGR{len(res) + 1}')
             try: adb('shell', 'am', 'force-stop', P); abrir(); esperar(id='lu'); entrar(False); esperar(txt='Panel principal'); f(); ok, det = True, '(al segundo intento)'
             except Exception as e2: det += ' | segundo intento: ' + str(e2)
@@ -255,7 +255,11 @@ def pro():
         time.sleep(6); directo(txt='Agregar al ticket')
         if [n for n in ver() if 'Agregado al ticket: $5.00' in n['txt']]: break
     else: raise RuntimeError('No se agregó al ticket')
-    foto('IMG12'); directo(txt='Ir a cobrar'); esperar(txt='a color tamaño Carta'); tocar(id='cobrar'); esperar(txt='Venta guardada')
+    foto('IMG12'); directo(txt='Ir a cobrar'); esperar(txt='a color tamaño Carta'); tocar(id='cobrar'); esperar(txt='Venta guardada'); menu('Impresión')
+    for t in ('Plantillas', 'Documentos', 'Fotografías', 'Stickers y etiquetas', 'Historial', 'Tarifas'):  # cada módulo abre encima y regresa al diseño
+        if not [n for n in ver() if n['txt'].strip() == 'Más herramientas' and n['w'] > 10]: directo(exacto='Más')
+        tocar(exacto=t); esperar(exacto='Volver al diseño'); time.sleep(1.5); directo(exacto='Volver al diseño'); esperar(exacto='Formas y marcos')
+    foto('IMG14')
 
 def barra():
     """La hora y la batería deben leerse: fondo oscuro con íconos claros."""
