@@ -21,6 +21,18 @@ No pide nada extra: viene en el APK y en los programas de Windows y Mac 1.5. Se 
 
 **Agregar al ticket** crea el concepto con su cantidad y precio en el carrito de Vender. No crea productos ni mueve el inventario.
 
+## En Android
+
+Una sola pantalla: encabezado, herramientas, lienzo con reglas, propiedades al lado y un panel que se abre abajo. Las secciones de antes están en **Agregar** y en **Más**.
+
+- **Formas y marcos:** 35 marcos y 29 formas, más polígonos y estrellas con los picos que quieras.
+- **Medida fija:** el marco se mueve, gira, duplica y cambia de foto, pero no de tamaño. Puedes guardar tus propias medidas.
+- **Acomodar en la hoja:** calcula cuántos caben con tu margen y separación. Nunca encoge un marco.
+- **Tipo de papel:** normal, satinado, fotográfico, adhesivo u otro. Avisa si la impresora no lo ofrece.
+
+Para agregar marcos o medidas: un renglón en `MARCOS` o `MEDIDAS` de `web/pro/marcos.js`.
+La pantalla de Android vive en `movil.js` y `movil.css`, y solo se activa en Android.
+
 ## Archivos (`web/pro/`)
 
 `medidas` hojas y acomodo · `modelo` capas e historial de cambios · `dibujo` pinta las páginas · `editor` lienzo · `hojas` arma la impresión · `cotizador` precios · `almacen` guarda en el equipo · `documentos` y `oficina` abren archivos · `plantillas` · `qr` · `pro` une todo con el punto de venta.

@@ -159,4 +159,4 @@ jobs:
         run: |
           PREVIA=(); if [ "$(cat prueba/funciones.txt)" != si ]; then PREVIA=(--prerelease); echo "::warning::Alguna prueba de funciones falló. Se publica como versión previa."; fi
           { echo "APK Release firmado de COBRIVO POS. Descarga COBRIVO-POS.apk en tu celular y ábrelo."; echo; cat prueba/resultado.md; echo; echo "SHA-256:"; cat apk/COBRIVO-POS.apk.sha256; } > notas.md
-          gh release create "${PREVIA[@]}" "android-v1.5.${{ github.run_number }}" apk/COBRIVO-POS.apk apk/COBRIVO-POS.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "${{ needs.preparar.outputs.sha }}" --title "COBRIVO POS Android 1.5.${{ github.run_number }}" --notes-file notas.md
+          gh release create "${PREVIA[@]}" "android-v1.6.${{ github.run_number }}" apk/COBRIVO-POS.apk apk/COBRIVO-POS.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "${{ needs.preparar.outputs.sha }}" --title "COBRIVO POS Android 1.6.${{ github.run_number }}" --notes-file notas.md

@@ -11,6 +11,8 @@
 | Función en la nube | Precios sin enlace, Google, foto, dólar y errores. **Los servicios son simulados** | `node pruebas/investigar.mjs` |
 | Centro PRO, cálculos | Medidas, QR, cotizador, capas, archivos dañados | `node pruebas/pro.js` |
 | Centro PRO, pantalla | Editor, PDF al tamaño exacto, Word/Excel, fotos, stickers, ticket, historial, permisos, celular | `python3 pruebas/pro.py` |
+| Centro PRO en Android | Paneles, marcos con candado, papel, acomodo, dedos, PDF en medida real, 10 tamaños de pantalla | `python3 pruebas/movil.py` |
+| Computadora sin cambios | Compara 139 pantallas con otra copia del proyecto | `python3 pruebas/igual_pc.py CARPETA` |
 | Centro de impresión | Documentos, vista previa igual al PDF, formatos, WhatsApp | `python3 pruebas/centro.py` |
 | Impresoras | IPP, 9100, térmicas y errores | `python3 pruebas/impresoras.py` |
 | Android virtual | APK firmado: actualización desde 1.1.12, venta, caja, cámara, impresión, archivos | En GitHub, antes de publicar |

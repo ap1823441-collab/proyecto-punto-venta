@@ -65,6 +65,9 @@ def directo(**q):
 
 BARRA = ['Inicio', 'Vender', 'Productos', 'Impresión']
 def menu(t):
+    if [n for n in ver() if n['txt'].strip() == 'Ir a otra sección' and n['w'] > 10] and not [n for n in ver() if n['txt'].strip() == 'Volver al diseño' and n['w'] > 10]:  # el Centro PRO usa toda la pantalla: el menú se abre desde su encabezado
+        if t == 'Impresión': return
+        directo(exacto='Ir a otra sección'); directo(exacto=t); arriba(); return
     if t in BARRA: tocar(menu=True, exacto=t)
     else: tocar(menu=True, exacto='Más'); directo(exacto=t)
     arriba()
@@ -138,7 +141,7 @@ def boton(id):
     n = esperar(id=id); adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); time.sleep(1)
 
 def centro():
-    if not [n for n in ver() if n['id'] == 'ci-imprimir']: menu('Impresión'); directo(exacto='Impresión rápida'); tocar(txt='Ventas y encargos'); esperar(id='ci-imprimir')
+    if not [n for n in ver() if n['id'] == 'ci-imprimir']: menu('Impresión'); esperar(exacto='Formas y marcos'); directo(exacto='Más'); tocar(exacto='Impresión rápida'); esperar(exacto='Volver al diseño'); tocar(txt='Ventas y encargos'); esperar(id='ci-imprimir')
 
 def atras_a_app():
     for _ in range(4):
@@ -222,17 +225,16 @@ def precios():
     adb('shell', 'am', 'force-stop', 'com.android.chrome'); abrir(); menu('Productos'); menu('PRICE'); arriba(); escribir('piq', 's'); esperar(txt='Ver ficha'); tocar(exacto='Ver ficha'); directo(exacto='Calcular precio'); esperar(txt='Lo que te cuesta'); esperar(txt='Recomendado'); esperar(txt='$15.50')
 
 def archivos():
-    boton('ci-cerrar') ; esperar(txt='Impresión'); menu('Configuración'); directo(exacto='Datos y respaldo'); tocar(id='rest'); paquete_visible('documentsui'); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()
+    boton('ci-cerrar'); directo(exacto='Volver al diseño'); menu('Configuración'); directo(exacto='Datos y respaldo'); tocar(id='rest'); paquete_visible('documentsui'); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()
 
 def cola():
     return {os.path.join(r, x) for r, _, fs in os.walk(os.environ['COLA']) for x in fs}
 
 def pro():
     """Editor PRO en el teléfono: diseñar, imprimir por Android, mandar al ticket y cobrar."""
-    abrir(); menu('Impresión'); directo(exacto='Diseñar y editar'); time.sleep(2); directo(exacto='Agregar'); directo(exacto='Texto'); esperar(exacto='Más de texto'); foto('IMG10')
-    n = [n for n in ver() if n['txt'].strip() == 'Imprimir' and n['y'] < ALTO * .93]; adb('shell', 'input', 'tap', str(n[0]['x']), str(n[0]['y'])); time.sleep(1); esperar(txt='Configuración de impresión')
-    for _ in range(2): adb('shell', 'input', 'swipe', str(ANCHO // 2), str(int(ALTO * .77)), str(ANCHO // 2), str(int(ALTO * .4)), '300'); time.sleep(.6)
-    n = [n for n in ver() if n['txt'].strip() == 'Imprimir' and n['y'] < ALTO * .93][-1]; antes = cola(); adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); fin = time.time() + 90  # va a la impresora predeterminada, conectada en una prueba anterior
+    abrir(); menu('Impresión'); directo(exacto='Formas y marcos'); esperar(txt='Medida fija'); foto('IMG10'); directo(txt='Corazón'); directo(exacto='Insertar'); esperar(txt='No se puede modificar'); directo(exacto='Acomodar en la hoja'); directo(exacto='Llenar la hoja'); esperar(txt='acomodados de 10 × 15 cm'); foto('IMG13'); time.sleep(5)
+    directo(exacto='Imprimir'); esperar(txt='Configuración de impresión')
+    n = [n for n in ver() if n['txt'].strip() == 'Imprimir' and n['cls'].endswith('Button') and n['w'] > 10 and n['y'] < ALTO * .9][-1]; antes = cola(); adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); fin = time.time() + 90  # va a la impresora predeterminada, conectada en una prueba anterior
     while time.time() < fin and not cola() - antes: time.sleep(1)
     nuevos = [(x, os.path.getsize(x), open(x, 'rb').read(5)) for x in cola() - antes]; print('diseño en la impresora:', nuevos); foto('IMG11')
     if not any(z > 3000 and c in (b'%PDF-', b'RaS2P') for _, z, c in nuevos): raise RuntimeError('El diseño no llegó a la impresora')
@@ -241,7 +243,6 @@ def pro():
         if [n for n in ver() if 'Agregado al ticket: $5.00' in n['txt']]: break
     else: raise RuntimeError('No se agregó al ticket')
     foto('IMG12'); directo(txt='Ir a cobrar'); esperar(txt='a color tamaño Carta'); tocar(id='cobrar'); esperar(txt='Venta guardada')
-    menu('Impresión'); directo(exacto='Diseñar y editar'); time.sleep(1)
 
 def barra():
     """La hora y la batería deben leerse: fondo oscuro con íconos claros."""

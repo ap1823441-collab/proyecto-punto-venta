@@ -37,6 +37,7 @@ jobs:
         run: |
           pip install -q python-docx openpyxl
           node pruebas/pro.js && python3 pruebas/pro.py
+          python3 pruebas/movil.py
       - name: Centro de impresión
         run: python3 pruebas/centro.py
       - name: Impresoras
