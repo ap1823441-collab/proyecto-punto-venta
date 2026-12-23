@@ -194,18 +194,60 @@ def mas():
     if [n for n in ver() if n['id'] == 'ci-mas' and n['w'] > 10]: boton('ci-mas')
 
 def conectar(ip):
+    """Abre «Mis impresoras», escribe la dirección y prueba la conexión, sin guardar todavía."""
     centro(); mas(); n = [n for n in ver() if n['id'] == 'ci-t-impresora']
     if not n or n[0]['w'] < 20: raise RuntimeError('No se ve la pestaña Impresora')
-    adb('shell', 'input', 'tap', str(n[0]['x']), str(n[0]['y'])); time.sleep(1)
-    panel(id='ci-ip'); adb('shell', 'input', 'text', ip); time.sleep(.5); panel(id='ci-conip')
+    adb('shell', 'input', 'tap', str(n[0]['x']), str(n[0]['y'])); time.sleep(1); panel(id='ci-mias'); esperar(exacto='Cerrar Mis impresoras')
+    otra(ip)
+
+def otra(ip):
+    arriba(); tocar(exacto='Agregar manualmente'); escribir('mi-ip', ip); tocar(id='mi-probar')
+
+def primera(t):
+    """Toca el primer botón visible con ese texto: las impresoras guardadas van antes que las del sistema."""
+    for i in range(14):
+        r = [n for n in ver() if n['txt'].strip() == t and n['w'] > 10 and n['h'] > 10 and ALTO * .12 < n['y'] < ALTO * .95]
+        if r: n = min(r, key=lambda n: (n['y'], n['x'])); adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); time.sleep(1); return
+        adb('shell', 'input', 'swipe', str(ANCHO // 2), str(int(ALTO * .7)), str(ANCHO // 2), str(int(ALTO * .5)), '400'); time.sleep(.6)
+    raise RuntimeError('No encontré: ' + t)
+
+def cerrar(): boton('mi-cerrar'); esperar(id='ci-imprimir')
 
 def ipp():
-    conectar(os.environ['IPP']); esperar(txt='Conectada y lista', seg=30); foto('IMG5'); panel(txt='Página de prueba'); esperar(txt='La impresora confirmó que terminó', seg=90)
+    conectar(os.environ['IPP']); esperar(txt='contestó por IPP', seg=30); tocar(exacto='Guardar impresora'); esperar(txt='Conectada y lista', seg=30); arriba(); foto('IMG5'); primera('Imprimir página de prueba'); esperar(txt='La impresora confirmó que terminó', seg=90)
     d = os.environ['COLA']; l = [os.path.join(r, x) for r, _, fs in os.walk(d) for x in fs]; print('archivos en la impresora:', [(x, os.path.getsize(x)) for x in l])
     if not any(os.path.getsize(x) > 5000 and open(x, 'rb').read(5) in (b'%PDF-', b'RaS2P') for x in l): raise RuntimeError('La impresora no recibió el documento')
+    cerrar()
+
+def marcas():
+    """Conexiones que antes se rechazaban, con las funciones nativas de Android: IPP 1.1, conexión protegida (426) y otra ruta. Son programas, no equipos físicos."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import marcas as M
+    L = [('Canon', M.equipo('Canon', 'Prueba 1.1', 8711, version=1, formatos=('image/jpeg', 'image/pwg-raster')), 8711), ('HP', M.equipo('HP', 'Prueba protegida', 8712, tls='426'), 8712), ('Kyocera', M.equipo('Kyocera', 'Prueba ruta', 8713, ruta='/printers/lp1', idioma=True), 8713)]
+    for i, (n, e, p) in enumerate(L):
+        ip = f'10.0.2.2:{p}'
+        if i: otra(ip)
+        else: conectar(ip)
+        esperar(txt='contestó por IPP', seg=40); tocar(exacto='Guardar impresora'); esperar(txt='quedó agregada', seg=30); print('conectada:', n)
+    arriba(); foto('IMG22')
+    for n, e, p in L:  # página de prueba en cada una
+        arriba(); e['rec'].clear(); k = 0
+        for _ in range(16):
+            v = ver(); t = [x for x in v if x['txt'].strip().startswith(n + ' Prueba') and ALTO * .12 < x['y'] < ALTO * .7 and x['h'] > 5]; b = [x for x in v if t and x['txt'].strip() == 'Imprimir página de prueba' and x['y'] > t[0]['y'] and x['y'] < ALTO * .95 and x['h'] > 10]
+            if b: b = min(b, key=lambda x: x['y']); adb('shell', 'input', 'tap', str(b['x']), str(b['y'])); k = 1; break
+            adb('shell', 'input', 'swipe', str(ANCHO // 2), str(int(ALTO * .7)), str(ANCHO // 2), str(int(ALTO * .52)), '400'); time.sleep(.6)
+        if not k: raise RuntimeError('No vi la tarjeta de ' + n)
+        fin = time.time() + 60
+        while time.time() < fin and not any(z[0] == 9 for z in e['rec']): time.sleep(1)
+        T = [z for z in e['rec'] if z[0] == 2]; print(n, 'recibió', [(dict(z[1])['document-format'], len(z[2])) for z in T])
+        if len(T) != 1 or len(T[0][2]) < 3000: raise RuntimeError(f'{n}: llegaron {len(T)} trabajos')
+        time.sleep(3)
+    # Búsqueda nativa. La red virtual no deja pasar avisos Bonjour; la revisión completa sí llega al equipo anfitrión.
+    arriba(); boton('mi-buscar'); esperar(id='mi-buscar', seg=60); tocar(exacto='Buscar más a fondo'); esperar(id='mi-buscar', seg=120); arriba(); foto('IMG23'); L = [n['txt'] for n in ver()]; print('búsqueda:', [t for t in L if 'ncontr' in t or '10.0.2' in t][:6])
+    if not any('Encontradas en tu red' in t for t in L): raise RuntimeError('La revisión completa no encontró la térmica del equipo anfitrión')
+    cerrar()
 
 def termica():
-    conectar('10.0.2.2:9100'); esperar(txt='Respondió como impresora de tickets', seg=30); panel(txt='de 80 mm'); esperar(txt='Conectada y lista', seg=30)
+    conectar('10.0.2.2:9100'); esperar(txt='Contestó como impresora de tickets', seg=30); tocar(txt='Guardar como tickets de 80 mm'); esperar(txt='Conectada y lista', seg=30); cerrar()
     boton('ci-imprimir'); esperar(txt='ticket recibido, sin errores', seg=40); b = open('/tmp/termica.bin', 'rb').read(); print('térmica recibió', len(b), 'bytes')
     if not (b.startswith(b'\x1b@\x1dv0\0\x48\0') and b.endswith(b'\x1dVB\0')): raise RuntimeError('El ticket llegó mal')
 
@@ -318,7 +360,7 @@ UNA_VEZ_MAS = (precios, imprimir, whatsapp, ipp, termica, archivos, pro)  # foto
 if __name__ == '__main__' and 'unittest' not in sys.argv:
     adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0'); adb('shell', 'am', 'force-stop', P); time.sleep(2); adb('shell', 'pm', 'clear', P); time.sleep(3); adb('logcat', '-c'); abrir()
     for n, f in ([('Actualizar desde la versión 1.1.12 conserva los datos', actualizar)] if os.path.exists('anterior.apk') else []) + [('Crear administrador y entrar', lambda: entrar(True)), ('Alta de producto e inventario', producto), ('Venta descuenta inventario', venta),
-                 ('Los datos siguen tras cerrar la app', persistencia), ('Abrir caja, vender y cuadrar el efectivo', caja), ('Permiso y cámara del escáner', escaner), ('Investigador de precios y calculadora', precios), ('Impresión con la ventana de Android', imprimir), ('Archivo entregado a WhatsApp (receptor de prueba)', whatsapp), ('Impresión directa IPP por red', ipp), ('Impresión directa ESC/POS por red', termica), ('Abre el selector de archivos', archivos), ('Editor PRO: diseñar, imprimir y cobrar', pro), ('Fotografías: elegir, llenar y cantidad por hoja', fotografias), ('La barra de estado se lee', barra), ('Sin errores críticos en Logcat', registro)]: prueba(n, f)
+                 ('Los datos siguen tras cerrar la app', persistencia), ('Abrir caja, vender y cuadrar el efectivo', caja), ('Permiso y cámara del escáner', escaner), ('Investigador de precios y calculadora', precios), ('Impresión con la ventana de Android', imprimir), ('Archivo entregado a WhatsApp (receptor de prueba)', whatsapp), ('Impresión directa IPP por red', ipp), ('Impresión directa ESC/POS por red', termica), ('Varias marcas: IPP 1.1, conexión protegida y búsqueda', marcas), ('Abre el selector de archivos', archivos), ('Editor PRO: diseñar, imprimir y cobrar', pro), ('Fotografías: elegir, llenar y cantidad por hoja', fotografias), ('La barra de estado se lee', barra), ('Sin errores críticos en Logcat', registro)]: prueba(n, f)
     bien = all(o for _, o, _ in res)
     open('prueba/resultado.md', 'w').write('Pruebas en Android 14 virtual:\n\n' + '\n'.join(f"- {'✅' if o else '❌'} {n}{': ' + d if d else ''}" for n, o, d in res) + '\n- ⚪ No se prueban aquí: papel real, Bluetooth, USB, WhatsApp real y Supabase.\n')
     open('prueba/funciones.txt', 'w').write('si' if bien else 'no')

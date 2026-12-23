@@ -6,7 +6,8 @@
 |---|---|---|---|---|---|
 | Ventana de impresión del sistema | Sí | Sí | Sí | Sí | Abre en Android virtual, Windows y Mac |
 | WiFi con IPP / AirPrint / Mopria | Sí | Sí | Sí | No | Virtual |
-| WiFi con PCL o PostScript, puerto 9100 | Sí | Sí | Sí | No | Virtual |
+| WiFi con IPPS (conexión protegida) | Sí | Sí | Sí | No | Virtual |
+| De red sin IPP (solo PCL o PostScript) | Con la ventana de Android | Instalada en el sistema | Instalada en el sistema | No | Identificación virtual. **La impresión no se ha probado** |
 | Térmica ESC/POS por red | Sí | Sí | Sí | No | Virtual |
 | Térmica Bluetooth | Sí | Por el sistema | Por el sistema | No | **Sin probar** |
 | USB | Sí, con adaptador OTG | Por el sistema | Por el sistema | No | **Sin probar** |
@@ -20,7 +21,7 @@
 
 ## Cómo confirmar una impresora
 
-1. En la app: **Configuración > Administrar impresoras > Página de prueba**.
+1. En la app: **Configuración > Administrar impresoras > Imprimir página de prueba**.
 2. Mide con regla la línea de 100 mm y revisa que el marco salga completo.
 3. Imprime un ticket, una foto infantil y una etiqueta con código. Escanea la etiqueta.
 4. Anota arriba modelo, papel y resultado.

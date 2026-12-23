@@ -1,12 +1,27 @@
 "use strict";
-// Conexiones de red de la computadora hacia impresoras. El idioma IPP y ESC/POS viven en web/motor.
-const http=require("http"),net=require("net");
+// Conexiones de red de la computadora hacia impresoras. El idioma IPP, ESC/POS, mDNS, SNMP y WSD viven en web/motor.
+const http=require("http"),https=require("https"),net=require("net"),dgram=require("dgram"),os=require("os");
 const local=h=>/^(10\.\d+|192\.168|169\.254|172\.(1[6-9]|2\d|3[01]))\.\d+\.\d+$/.test(h)&&h.split(".").every(x=>+x<256);
 const revisar=h=>{if(!local(String(h)))throw new Error("Escribe una dirección de tu red, por ejemplo 192.168.1.50");return h};
-const claro=e=>new Error(e.code==="ECONNREFUSED"?"La conexión fue rechazada.":/ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|EHOSTDOWN/.test(e.code)?"El equipo no respondió.":e.message);
-function ipp(uri,cuerpo,ms=15000){const u=new URL(String(uri).replace(/^ipp:/,"http:"));revisar(u.hostname);return new Promise((ok,no)=>{
- const q=http.request({host:u.hostname,port:u.port||631,path:u.pathname,method:"POST",agent:false,headers:{"Content-Type":"application/ipp","Content-Length":cuerpo.length}},r=>{const c=[];let n=0;r.on("data",x=>{if((n+=x.length)>4e6)q.destroy(new Error("Respuesta demasiado grande."));c.push(x)});r.on("end",()=>r.statusCode===200?ok(Buffer.concat(c)):no(new Error([401,426].includes(r.statusCode)?"La impresora pide una conexión protegida o contraseña. Instálala en el sistema.":"La impresora respondió con el código "+r.statusCode+".")))});
- q.setTimeout(Math.min(ms,120000),()=>q.destroy(new Error("La impresora no respondió a tiempo.")));q.on("error",e=>no(claro(e)));q.end(cuerpo)})}
+const claro=e=>new Error(e.code==="ECONNREFUSED"?"La conexión fue rechazada.":/ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|EHOSTDOWN/.test(e.code)?"El equipo no respondió.":/ECONNRESET|EPIPE/.test(e.code)||/hang up/.test(e.message)?"La impresora cerró la conexión.":/SSL|TLS|EPROTO/i.test(e.code+e.message)?"La impresora no aceptó la conexión protegida.":e.message);
+/* ipps usa TLS. Las impresoras traen un certificado propio que nadie firma, así que se recuerda su huella:
+   la primera vez se guarda y después se exige la misma. Solo se habla con direcciones de la red local. */
+function ipp(uri,cuerpo,ms=15000,huella=""){const tls=/^ipps:/.test(String(uri)),u=new URL(String(uri).replace(/^ipps?:/,"http:"));revisar(u.hostname);return new Promise((ok,no)=>{let vista="";
+ const q=(tls?https:http).request({host:u.hostname,port:u.port||631,path:u.pathname,method:"POST",agent:false,...(tls?{rejectUnauthorized:false,servername:""}:{}),headers:{"Content-Type":"application/ipp","Content-Length":cuerpo.length}},r=>{const c=[];let n=0;r.on("data",x=>{if((n+=x.length)>4e6)q.destroy(new Error("Respuesta demasiado grande."));c.push(x)});r.on("end",()=>r.statusCode===200?ok({datos:Buffer.concat(c),huella:vista}):no(new Error(r.statusCode===426?"La impresora pide una conexión protegida.":[401,403].includes(r.statusCode)?"La impresora pide contraseña. Usa la ventana de impresión o quita la contraseña en la impresora.":"La impresora respondió con el código "+r.statusCode+".")))});
+ q.setTimeout(Math.min(ms,120000),()=>q.destroy(new Error("La impresora no respondió a tiempo.")));q.on("error",e=>no(claro(e)));
+ // Nada se manda hasta comprobar la identidad.
+ if(!tls)return q.end(cuerpo);q.on("socket",s=>s.once("secureConnect",()=>{vista=(s.getPeerCertificate().fingerprint256||"").replace(/:/g,"").toLowerCase();if(!vista||huella&&huella!==vista)return q.destroy(new Error("La identidad de esta impresora cambió. Si es la misma, quítala y agrégala otra vez."));q.end(cuerpo)}))})}
 function tcp(host,puerto,datos,lee){revisar(host);return new Promise((ok,no)=>{const s=net.connect({host,port:puerto}),r=[];let t;const fin=()=>{clearTimeout(t);s.destroy();ok(Buffer.concat(r).subarray(0,64))};s.setTimeout(5000,()=>s.connecting?s.destroy(new Error("El equipo no respondió a tiempo.")):fin());
  s.on("connect",()=>s.write(datos,()=>{if(lee)t=setTimeout(fin,1200);else{s.setTimeout(60000);s.end();s.on("close",()=>ok(Buffer.alloc(0)))}}));s.on("data",d=>{r.push(d);if(lee){clearTimeout(t);t=setTimeout(fin,250)}});s.on("error",e=>{clearTimeout(t);no(claro(e))})})}
-module.exports={ipp,tcp,local,revisar};
+const redes=()=>Object.values(os.networkInterfaces()).flat().filter(x=>x.family==="IPv4"&&!x.internal&&local(x.address)),num=h=>h.split(".").reduce((a,x)=>a*256+ +x,0),txt=n=>[24,16,8,0].map(b=>n/2**b&255).join("."),GRUPOS={5353:"224.0.0.251",3702:"239.255.255.250"};
+/* Pregunta por UDP y junta lo que contesten durante unos segundos. Solo mDNS, SNMP y WSD, y solo dentro de la red local. */
+async function udp({destinos,puerto,datos,ms=3000}){if(![161,3702,5353].includes(puerto)||!Array.isArray(destinos)||datos.length>4000)throw new Error("Búsqueda no permitida.");for(const d of destinos)if(d!=="difusion"&&d!==GRUPOS[puerto])revisar(d);const R=[],solo=destinos.length===1&&local(destinos[0]);ms=Math.min(ms,8000);
+ return new Promise(ok=>{let C=[],t;const fin=()=>{clearTimeout(t);C.forEach(c=>{try{c.close()}catch(e){}});C=[];ok(R)};t=setTimeout(fin,ms);const L=solo?[{address:"0.0.0.0"}]:redes();if(!L.length)return fin();
+  C=L.map(i=>{const c=dgram.createSocket("udp4");c.on("error",()=>{});c.on("message",(m,de)=>{if(local(de.address)&&R.length<400){R.push({host:de.address,datos:m});if(solo)fin()}});c.bind(0,i.address,()=>{try{c.setBroadcast(true);if(!solo){c.setMulticastInterface(i.address);c.setMulticastTTL(puerto===5353?255:2)}}catch(e){}
+   const q=()=>{for(const d of destinos){const h=d==="difusion"?txt((num(i.address)&num(i.netmask)|~num(i.netmask))>>>0):d;try{c.send(datos,puerto,h,()=>{})}catch(e){}}};q();setTimeout(q,900).unref()});return c})})}
+// Revisa puertos de impresión en un equipo, o en los 254 vecinos de esta red cuando la persona lo pide.
+async function barrer({host,puertos,ms=600}){const P=(puertos||[]).map(Number).filter(x=>x>0&&x<65536).slice(0,6);if(host)revisar(host);else if(P.some(x=>![631,9100,515].includes(x)))throw new Error("Búsqueda no permitida.");
+ const H=host?[host]:[...new Set(redes().slice(0,3).flatMap(i=>{const b=i.address.replace(/\d+$/,"");return Array.from({length:254},(_,k)=>b+(k+1)).filter(x=>x!==i.address)}))],T=H.flatMap(h=>P.map(p=>[h,p])),R=[];ms=Math.min(ms,3000);
+ const uno=([h,p])=>new Promise(r=>{const s=net.connect({host:h,port:p}),f=x=>{s.destroy();if(x)R.push({host:h,puerto:p});r()};s.setTimeout(ms,()=>f());s.on("connect",()=>f(true));s.on("error",()=>f())});
+ await Promise.all(Array.from({length:Math.min(120,T.length)},async()=>{let x;while(x=T.shift())await uno(x)}));return R}
+module.exports={ipp,tcp,udp,barrer,local,revisar};

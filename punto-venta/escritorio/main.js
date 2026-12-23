@@ -1,5 +1,5 @@
 "use strict";
-const{app,BrowserWindow,ipcMain,shell,Menu,session,protocol,net,dialog}=require("electron"),path=require("path"),fs=require("fs"),os=require("os"),{execFile}=require("child_process"),{pathToFileURL}=require("url"),red=require("./red"),mdns=require("./mdns");
+const{app,BrowserWindow,ipcMain,shell,Menu,session,protocol,net,dialog}=require("electron"),path=require("path"),fs=require("fs"),os=require("os"),{execFile}=require("child_process"),{pathToFileURL}=require("url"),red=require("./red");
 const WEB=path.join(__dirname,"..","web"),INICIO="palomina://app/index.html";let win;
 protocol.registerSchemesAsPrivileged([{scheme:"palomina",privileges:{standard:true,secure:true,supportFetchAPI:true,stream:true}}]);
 // Quien ya usaba el programa con su nombre anterior conserva sus datos: se sigue usando la misma carpeta.
@@ -29,7 +29,7 @@ const COPIA_MAC="ObjC.import('AppKit');function run(a){const l=$.NSMutableArray.
 async function copiarMac(l){const ver=[];for(let i=0;i<5;i++){try{if(i<4)await correr("/usr/bin/osascript",["-l","JavaScript","-e",COPIA_MAC,...l]);else await correr("/usr/bin/osascript",["-e","on run a","-e","set the clipboard to (POSIX file (item 1 of a))","-e","end run",l[0]]);
    await new Promise(r=>setTimeout(r,200+i*300));const t=await correr("/usr/bin/osascript",["-e","POSIX path of (the clipboard as «class furl»)"]);if(path.basename(t.trim()).normalize("NFC")===path.basename(l[0]).normalize("NFC"))return;ver.push("quedó: "+t.trim())}catch(e){ver.push(e.message)}}throw new Error(ver.join(" | "))}
 const F={
- buscar:()=>mdns.buscar(),ipp:async d=>(await red.ipp(d.uri,Buffer.from(d.b64,"base64"),d.ms)).toString("base64"),tcp:async d=>(await red.tcp(d.host,Number(d.puerto)||9100,Buffer.from(d.b64,"base64"),d.lee)).toString("base64"),
+ ipp:async d=>{const r=await red.ipp(d.uri,Buffer.from(d.b64,"base64"),d.ms,String(d.huella||""));return{datos:r.datos.toString("base64"),huella:r.huella}},udp:async d=>(await red.udp({destinos:d.destinos,puerto:Number(d.puerto),datos:Buffer.from(d.b64,"base64"),ms:Number(d.ms)||3000})).map(x=>({host:x.host,datos:x.datos.toString("base64")})),barrer:d=>red.barrer(d),tcp:async d=>(await red.tcp(d.host,Number(d.puerto)||9100,Buffer.from(d.b64,"base64"),d.lee)).toString("base64"),
  listar:async()=>(await win.webContents.getPrintersAsync()).map(p=>({name:p.name,displayName:p.displayName})),
  async imprimir(d){const o=limpiar(d);if(o.impresora&&!(await F.listar()).some(p=>p.name===o.impresora))throw new Error("Esa impresora ya no está instalada.");return process.platform==="win32"?enWindows(o):enMac(o)},
  async preferencias({nombre}){if(nombre&&!(await F.listar()).some(p=>p.name===nombre))throw new Error("Esa impresora ya no está instalada.");if(process.platform==="win32"){if(nombre)execFile("rundll32.exe",["printui.dll,PrintUIEntry","/e","/n",nombre]);else await shell.openExternal("ms-settings:printers")}else await shell.openExternal("x-apple.systempreferences:com.apple.Print-Scan-Settings.extension")},
