@@ -258,7 +258,8 @@ def termica():
 
 def actualizar():
     try: sube_version()
-    except Exception:  # que un tropiezo aquí no deje la versión vieja puesta para las demás pruebas
+    except Exception:
+        foto('IMGACT'); print('al fallar estaba instalada:', re.findall(r'versionName=(\S+)', adb('shell', 'dumpsys', 'package', P))[:1], '| pantalla:', [n['txt'] for n in ver() if n['txt'].strip()][:14])  # que un tropiezo aquí no deje la versión vieja puesta para las demás pruebas
         adb('uninstall', P); adb('install', 'apk/COBRIVO-POS.apk'); adb('shell', 'pm', 'clear', P); time.sleep(3); abrir(); raise
 
 def sube_version():
