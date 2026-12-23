@@ -236,8 +236,11 @@ def pro():
     while time.time() < fin and not cola() - antes: time.sleep(1)
     nuevos = [(x, os.path.getsize(x), open(x, 'rb').read(5)) for x in cola() - antes]; print('diseño en la impresora:', nuevos); foto('IMG11')
     if not any(z > 3000 and c in (b'%PDF-', b'RaS2P') for _, z, c in nuevos): raise RuntimeError('El diseño no llegó a la impresora')
-    time.sleep(5)
-    directo(txt='Agregar al ticket'); esperar(txt='Agregado al ticket: $5.00'); foto('IMG12'); directo(txt='Ir a cobrar'); esperar(txt='a color tamaño Carta'); tocar(id='cobrar'); esperar(txt='Venta guardada')
+    for i in range(8):  # el botón se bloquea mientras la impresora contesta
+        time.sleep(6); directo(txt='Agregar al ticket')
+        if [n for n in ver() if 'Agregado al ticket: $5.00' in n['txt']]: break
+    else: raise RuntimeError('No se agregó al ticket')
+    foto('IMG12'); directo(txt='Ir a cobrar'); esperar(txt='a color tamaño Carta'); tocar(id='cobrar'); esperar(txt='Venta guardada')
     menu('Impresión'); directo(exacto='Diseñar y editar'); time.sleep(1)
 
 def barra():
