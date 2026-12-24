@@ -247,7 +247,7 @@ def marcas():
     cerrar()
 
 def portal():
-    menu('PORTAL'); esperar(txt='Tu página web, desde el punto de venta', seg=15); esperar(txt='Conectar a la nube'); foto('IMG24'); menu('Inicio')
+    boton('ci-cerrar'); directo(exacto='Volver al diseño'); menu('PORTAL'); esperar(txt='Tu página web, desde el punto de venta', seg=15); esperar(txt='Conectar a la nube'); foto('IMG24'); menu('Inicio')
 
 def varias():
     try: marcas()
