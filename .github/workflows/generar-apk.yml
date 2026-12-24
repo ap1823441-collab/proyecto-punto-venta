@@ -69,15 +69,17 @@ jobs:
         id: firma
         env:
           LLAVE: ${{ secrets.LLAVE_ANDROID }}
-          CLAVE: puntodeventa
+          CLAVE: ${{ secrets.CLAVE_ANDROID }}
         run: |
           set -euo pipefail
           K="$RUNNER_TEMP/llave.p12"
           if [ -n "$LLAVE" ]; then
+            if [ -z "$CLAVE" ]; then echo "::error::Falta el secreto CLAVE_ANDROID."; exit 1; fi
             printf %s "$LLAVE" | base64 -di > "$K"
             keytool -list -keystore "$K" -storetype PKCS12 -storepass "$CLAVE" > /dev/null || { echo "::error::LLAVE_ANDROID está incompleta o no es la correcta. Cópiala de nuevo completa."; exit 1; }
             echo "firmado=si" >> "$GITHUB_OUTPUT"
           else
+            CLAVE="$(openssl rand -hex 24)"
             echo "::warning::Falta el secreto LLAVE_ANDROID. Se usa una llave temporal solo para probar; no se publica Release."
             keytool -genkeypair -keystore "$K" -storetype PKCS12 -storepass "$CLAVE" -alias prueba -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Prueba"
             echo "firmado=no" >> "$GITHUB_OUTPUT"
@@ -144,7 +146,7 @@ jobs:
 
   publicar:
     needs: [preparar, compilar, probar]
-    if: needs.compilar.outputs.firmado == 'si'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.compilar.outputs.firmado == 'si'
     runs-on: ubuntu-latest
     permissions:
       contents: write
