@@ -109,5 +109,7 @@ const Nube=(()=>{
    await sincronizar();return info},
   cerrarNegocio(){neg=null;clearTimeout(timer);guarda("pv.neg");D={}},
   salir(){this.cerrarNegocio();ses=null;guarda("pv.ses")},
+  // Sesión vigente para PORTAL, que revisa los permisos en su propio servidor.
+  async token(){await vigente();return ses.t},get negocio(){return neg},
   get pendientes(){return cola.length},get uid(){return ses?.uid},get hay(){return!!ses}}
 })();

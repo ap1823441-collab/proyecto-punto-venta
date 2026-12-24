@@ -199,14 +199,14 @@ $("pg").oninput=()=>{if(num("pco")&&$("pg").value)$("pp").value=(num("pco")*(1+n
 let yo=null,ver=null,recuperar=false;
 const FUN=[["desc","Dar descuentos"],["fiado","Vender fiado"],["enc","Encargos"],["paq","Vender paquetes"],["clie","Clientes"],["inv","Productos, inventario y precios"],["gas","Compras y gastos"],["fin","Finanzas y corte de caja"],["impr","Imprimir"]];
 const puede=(u,k)=>u.rol==="admin"||(u.perm?.[k]??!["inv","gas","fin"].includes(k));
-const TIT={inicio:"Panel principal",vender:"Punto de venta",inv:"Productos e inventario",prec:MARCA.price,gas:"Compras y gastos",clie:"Clientes",fin:"Finanzas y caja",impr:"Centro de Impresión PRO",rep:"Reportes",cajas:"Configuración"};
-function ir(t,sub){if(sec==="impr"&&t!=="impr")Pro.salir();sec=t;document.querySelectorAll("main section,#nav [data-t]").forEach(x=>x.classList.remove("on"));document.querySelectorAll(`#nav [data-t="${t}"]`).forEach(b=>{b.classList.add("on")});document.querySelectorAll("#nav [data-t]").forEach(b=>b.classList.contains("on")?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));$(t).classList.add("on");$("ptitulo").textContent=TIT[t];document.body.classList.remove("masnav");if(sub)subir(t,sub);scrollTo(0,0);render()}
+const TIT={inicio:"Panel principal",vender:"Punto de venta",inv:"Productos e inventario",prec:MARCA.price,gas:"Compras y gastos",clie:"Clientes",fin:"Finanzas y caja",impr:"Centro de Impresión PRO",portal:"PORTAL",rep:"Reportes",cajas:"Configuración"};
+function ir(t,sub){if(sec==="impr"&&t!=="impr")Pro.salir();sec=t;document.querySelectorAll("main section,#nav [data-t]").forEach(x=>x.classList.remove("on"));document.querySelectorAll(`#nav [data-t="${t}"]`).forEach(b=>{b.classList.add("on")});document.querySelectorAll("#nav [data-t]").forEach(b=>b.classList.contains("on")?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));$(t).classList.add("on");$("ptitulo").textContent=TIT[t];document.body.classList.remove("masnav");if(sub)subir(t,sub);scrollTo(0,0);render();if(t==="portal")Portal.abre()}
 function subir(g,s){const S=$(g);S.querySelectorAll("[data-sub]").forEach(b=>{const on=b.dataset.sub===s;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on);if(on){const p=b.parentNode;p.scrollLeft=b.offsetLeft-p.offsetLeft-(p.clientWidth-b.offsetWidth)/2}});S.querySelectorAll("[data-panel]").forEach(p=>p.hidden=p.dataset.panel!==s)}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-sub]");if(b){subir(b.closest("section").id,b.dataset.sub);render()}const i=e.target.closest("[data-ir]");if(i)ir(...i.dataset.ir.split(":"))});
 function aplicar(){const U=all("u"),real=D[yo.id].rol==="admin";if(ver&&(!D[ver]||!real))ver=null;
  const u=D[ver||yo.id],admin=u.rol==="admin";
  $("quien").innerHTML=ver?`Vista de ${esc(u.n)} (no se puede cobrar) <button data-ver="">Salir de la vista</button>`:esc(u.n)+(admin?" (administrador)":" (cajero)");
- $("nenc").hidden=!puede(u,"enc");$("nusu").hidden=!admin;document.querySelectorAll("#nav [data-t]").forEach(b=>{const t=b.dataset.t;b.hidden=t==="cajas"?!admin:t==="rep"?!puede(u,"fin"):t==="prec"?!puede(u,"inv"):!["vender","inicio"].includes(t)&&!puede(u,t)});
+ $("nenc").hidden=!puede(u,"enc");$("nusu").hidden=!admin;document.querySelectorAll("#nav [data-t]").forEach(b=>{const t=b.dataset.t;b.hidden=t==="cajas"||t==="portal"?!admin:t==="rep"?!puede(u,"fin"):t==="prec"?!puede(u,"inv"):!["vender","inicio"].includes(t)&&!puede(u,t)});
  const k=$("kn").closest(".f");[k,k.previousElementSibling,$("gpaq").parentNode,$("meta").parentNode,$("rest").closest(".box")].forEach(x=>x.hidden=!admin);
  $("desc").parentNode.hidden=!puede(u,"desc");if(!puede(u,"desc"))$("desc").value=0;
  $("pago").options[3].hidden=$("pago").options[3].disabled=!puede(u,"fiado");if(!puede(u,"fiado")&&$("pago").value==="Fiado")$("pago").value="Efectivo";
@@ -333,9 +333,9 @@ async function abrirNegocio(id){modo="nube";$("rechazo").textContent="";const in
  if(!info){paso("e4","Necesitas internet la primera vez que abres un negocio en este equipo.");return}
  $("entrada").hidden=true;$("uml").hidden=$("ginv").hidden=false;$("uct").textContent="Contraseña (8 o más caracteres)";$("otro").hidden=$("xcambiar").hidden=false;listo=true;entrar(Nube.uid)}
 async function salirNube(){if(Nube.pendientes&&!confirmaSalida){confirmaSalida=true;$("rechazo").textContent=`⚠️ Faltan ${Nube.pendientes} cambios por subir. Si sales, se subirán cuando vuelvas a entrar en este equipo. Toca otra vez para salir.`;setTimeout(()=>confirmaSalida=false,8000);return}
- confirmaSalida=false;guardaCarrito();yo=null;ver=null;cart={};listo=false;Nube.salir();paso("e3")}
+ confirmaSalida=false;Portal.cierra();guardaCarrito();yo=null;ver=null;cart={};listo=false;Nube.salir();paso("e3")}
 let confirmaSalida=false;
-$("xcambiar").onclick=async()=>{try{const x=await Nube.rpc("pv_mis_negocios");guardaCarrito();Nube.cerrarNegocio();cart={};yo=null;vNegocios=x;await elegir(false)}catch(e){$("rechazo").textContent=e.message}};
+$("xcambiar").onclick=async()=>{try{const x=await Nube.rpc("pv_mis_negocios");guardaCarrito();Portal.cierra();Nube.cerrarNegocio();cart={};yo=null;vNegocios=x;await elegir(false)}catch(e){$("rechazo").textContent=e.message}};
 async function crearEnNube(){const n=$("un").value.trim(),c=$("um").value.trim().toLowerCase(),p=$("uc").value,b=$("gusr");
  if(!n||!/^\S+@\S+\.\S+$/.test(c)||p.length<8){$("umsg").textContent="Escribe nombre, correo y una contraseña de 8 o más caracteres.";return}
  b.disabled=true;$("umsg").textContent="Creando…";$("invita").innerHTML="";
