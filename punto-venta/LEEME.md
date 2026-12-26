@@ -1,4 +1,4 @@
-# COBRIVO POS: guía de instalación
+# PALOMINA POS: guía de instalación
 
 Haz los tres pasos una sola vez. Los nombres de los botones pueden cambiar un poco.
 
@@ -10,7 +10,7 @@ Haz los tres pasos una sola vez. Los nombres de los botones pueden cambiar un po
 
 ## 2. Crear el APK (GitHub)
 1. En **Settings > Secrets and variables > Actions** crea el secreto `LLAVE_ANDROID` con el contenido de tu archivo de llave.
-2. **Actions > Generar APK COBRIVO POS > Run workflow**. El APK firmado queda en **Releases**.
+2. **Actions > Generar APK PALOMINA POS > Run workflow**. El APK firmado queda en **Releases**.
 
 Guarda la llave en un lugar seguro y nunca la subas como archivo: sin ella no podrás actualizar la app.
 
@@ -30,7 +30,7 @@ Guarda la llave en un lugar seguro y nunca la subas como archivo: sin ella no po
 - [Centro de Impresión PRO](docs/CENTRO_PRO.md)
 - [Centro de impresión](docs/IMPRESION.md)
 - [WhatsApp](docs/WHATSAPP.md)
-- [COBRIVO PRICE: precios y proveedores](docs/PRECIOS.md)
+- [PALOMINA PRICE: precios y proveedores](docs/PRECIOS.md)
 - [Marca e identidad](docs/MARCA.md)
 - [Auditoría y plan](docs/AUDITORIA.md)
 - [Compatibilidad de impresoras](docs/COMPATIBILIDAD.md)

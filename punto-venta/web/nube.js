@@ -1,7 +1,7 @@
 "use strict";
 // Guarda todo en el equipo y lo sincroniza con la nube. Sin internet se sigue vendiendo.
 const Nube=(()=>{
- let cfg=null,ses=null,neg=null,base={},cola=[],version=0,info=null,db=null,ocupado=false,pend=false,timer=null,avisar=()=>{},pintar=()=>{},fuera=()=>{};
+ let cfg=null,ses=null,neg=null,base={},cola=[],version=0,esq=0,info=null,db=null,ocupado=false,pend=false,timer=null,avisar=()=>{},pintar=()=>{},fuera=()=>{};
  const lee=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},guarda=(k,v)=>v?localStorage.setItem(k,JSON.stringify(v)):localStorage.removeItem(k);
  const esp=()=>ses.uid+"|"+neg;
  const abrirDB=()=>new Promise((ok,no)=>{if(db)return ok(db);const r=indexedDB.open("puntoventa",1);
@@ -32,6 +32,7 @@ const Nube=(()=>{
   if(o.k==="abono")return{...doc,abonos:[...(doc.abonos||[]),o.a]};
   if(o.k==="entregar")return{...doc,entregado:true};
   if(o.k==="miembro")return{...doc,perm:o.perm};
+  if(o.k==="avance"){const{resp,respn,...x}=o.a;return{...doc,...(resp?{resp,respn}:{}),est:x.est,fin:x.est==="hecha"||x.est==="canc"?x.f:0,nts:[...(doc.nts||[]),x]}}
   return doc}
  const recalcular=id=>{let d=base[id]||null;for(const o of cola)if(o.id===id)d=aplicarOp(d,o);if(d)D[id]=d;else delete D[id]};
  const igual=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -43,6 +44,7 @@ const Nube=(()=>{
   if(a&&d.t==="v"){const x=a.abonos||[],y=d.abonos||[];
    if(y.length===x.length+1&&igual(y.slice(0,-1),x)&&igual({...a,abonos:0},{...d,abonos:0}))return[{k:"abono",id,a:y.at(-1)}];
    if(d.entregado&&!a.entregado&&igual({...a,entregado:0},{...d,entregado:0}))return[{k:"entregar",id}]}
+  if(a&&d.t==="w"){const x=a.nts||[],y=d.nts||[],sinw=({nts,est,fin,resp,respn,...r})=>r;if(y.length===x.length+1&&igual(y.slice(0,-1),x)&&igual(sinw(a),sinw(d)))return[{k:"avance",id,a:{...y.at(-1),...(a.resp!==d.resp?{resp:d.resp,respn:d.respn}:{})}}]}
   return igual(a,d)?[]:[{k:"set",id,d}]}
  let n=0,buf=null;
  // Varios cambios como uno solo: la venta y sus existencias se guardan juntas.
@@ -62,7 +64,7 @@ const Nube=(()=>{
     if(neg!==mio)return;
     const antes=info&&JSON.stringify([info.rol,info.perm]),ahora=JSON.stringify([r.yo.rol,r.yo.perm]),reinicia=antes&&antes!==ahora&&version>0;
     const subidas=new Set(lote.map(o=>o.op)),ids=new Set(lote.map(o=>o.id));
-    cola=cola.filter(o=>!subidas.has(o.op));info=r.yo;
+    cola=cola.filter(o=>!subidas.has(o.op));info=r.yo;const nuevo=esq!==(r.esq||0);esq=r.esq||0;
     if(reinicia){Object.keys(base).forEach(i=>ids.add(i));base={};version=0}
     else{r.registros.forEach(x=>{ids.add(x.id);if(x.d)base[x.id]=x.d;else delete base[x.id]});version=r.version}
     const miembros=Object.fromEntries(r.miembros.map(x=>[x.id,{t:"u",n:x.n,rol:x.rol,perm:x.perm}]));
@@ -71,8 +73,8 @@ const Nube=(()=>{
     await tx(s=>{const e=esp();lote.forEach(o=>s("cola").delete([e,o.n_]));
      if(reinicia)s("reg").delete(IDBKeyRange.bound([e],[e,[]]));
      else r.registros.forEach(x=>x.d?s("reg").put({e,id:x.id,d:x.d}):s("reg").delete([e,x.id]));
-     s("meta").put({e,version,info,miembros})});
-    ids.forEach(recalcular);if(ids.size)pintar();
+     s("meta").put({e,version,esq,info,miembros})});
+    ids.forEach(recalcular);if(ids.size||nuevo)pintar();
     if(r.rechazadas.length)avisar("",cola.length,"⚠️ No se aceptó un cambio: "+[...new Set(r.rechazadas.map(x=>x.motivo))].join(". "));
     if(!reinicia&&!r.mas&&!cola.length)break}
    estado()}
@@ -104,12 +106,12 @@ const Nube=(()=>{
   // Funciones que corren en el servidor (guardan claves que la app nunca ve).
   async funcion(f,d){await vigente();return pedir("/functions/v1/"+f,{...d,negocio:neg},true,"POST",150000)},
   async abrir(id){await abrirDB();neg=id;guarda("pv.neg",id);const e=esp(),[r,q,mt]=[await todo("reg",e),await todo("cola",e),await uno(e)];
-   base=Object.fromEntries(r.map(x=>[x.id,x.d]));Object.assign(base,mt?.miembros||{});version=mt?.version||0;info=mt?.info||null;
+   base=Object.fromEntries(r.map(x=>[x.id,x.d]));Object.assign(base,mt?.miembros||{});version=mt?.version||0;info=mt?.info||null;esq=mt?.esq||0;
    cola=q.map(x=>({...x.o,n_:x.n}));D={};new Set([...Object.keys(base),...cola.map(o=>o.id)]).forEach(recalcular);
    await sincronizar();return info},
   cerrarNegocio(){neg=null;clearTimeout(timer);guarda("pv.neg");D={}},
   salir(){this.cerrarNegocio();ses=null;guarda("pv.ses")},
   // Sesión vigente para PORTAL, que revisa los permisos en su propio servidor.
-  async token(){await vigente();return ses.t},get negocio(){return neg},
+  async token(){await vigente();return ses.t},get negocio(){return neg},get esquema(){return esq},
   get pendientes(){return cola.length},get uid(){return ses?.uid},get hay(){return!!ses}}
 })();

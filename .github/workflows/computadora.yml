@@ -3,7 +3,7 @@ name: Generar programas de computadora
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ["Generar APK COBRIVO POS"]
+    workflows: ["Generar APK PALOMINA POS"]
     types: [completed]
     branches: [main]
 
@@ -40,18 +40,18 @@ jobs:
         shell: pwsh
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh release download computadora-v1.3.13 --repo $env:GITHUB_REPOSITORY --pattern PALOMINA-POS-Windows.exe --dir anterior
+          gh release download computadora-v1.6.45 --repo $env:GITHUB_REPOSITORY --pattern COBRIVO-POS-Windows.exe --dir anterior
           function Programas { Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Where-Object { $_.DisplayName -match 'PALOMINA|COBRIVO' } }
           function Exe($n) { (Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "$n.exe" | Select-Object -First 1).FullName }
-          Start-Process anterior\PALOMINA-POS-Windows.exe -ArgumentList /S -Wait
-          node pruebas/actualizar.js crear (Exe 'PALOMINA POS'); if ($LASTEXITCODE) { exit 1 }
-          Start-Process salida\COBRIVO-POS-Windows.exe -ArgumentList /S -Wait; Start-Sleep 5
+          Start-Process anterior\COBRIVO-POS-Windows.exe -ArgumentList /S -Wait
+          node pruebas/actualizar.js crear (Exe 'COBRIVO POS'); if ($LASTEXITCODE) { exit 1 }
+          Start-Process salida\PALOMINA-POS-Windows.exe -ArgumentList /S -Wait; Start-Sleep 5
           $p = @(Programas); $p | Format-Table DisplayName, DisplayVersion | Out-String | Write-Host
-          if ($p.Count -ne 1 -or $p[0].DisplayName -notmatch 'COBRIVO') { Write-Host 'FALLA quedaron dos programas'; exit 1 }
-          node pruebas/actualizar.js leer (Exe 'COBRIVO POS'); if ($LASTEXITCODE) { exit 1 }
+          if ($p.Count -ne 1 -or $p[0].DisplayName -notmatch 'PALOMINA') { Write-Host 'FALLA quedaron dos programas'; exit 1 }
+          node pruebas/actualizar.js leer (Exe 'PALOMINA POS'); if ($LASTEXITCODE) { exit 1 }
           Get-ChildItem "$env:USERPROFILE\Desktop", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Filter *.lnk | Select-Object Name | Out-String | Write-Host
       - uses: actions/upload-artifact@v4
-        with: { name: "COBRIVO-POS-${{ matrix.orden }}", path: "${{ matrix.archivo }}", if-no-files-found: error }
+        with: { name: "PALOMINA-POS-${{ matrix.orden }}", path: "${{ matrix.archivo }}", if-no-files-found: error }
   publicar:
     needs: computadora
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
@@ -61,5 +61,5 @@ jobs:
         with: { path: listo, merge-multiple: true }
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          ls listo/COBRIVO-POS-* && (cd listo && sha256sum * | tee SHA256.txt)
-          gh release create "computadora-v1.6.${{ github.run_number }}" listo/* --repo "$GITHUB_REPOSITORY" --latest=false --title "COBRIVO POS para Windows y Mac 1.6.${{ github.run_number }}" --notes "Instaladores sin firma comercial: Windows y Mac mostrarán un aviso la primera vez. No se han probado con impresoras físicas."
+          ls listo/PALOMINA-POS-* && (cd listo && sha256sum * | tee SHA256.txt)
+          gh release create "computadora-v1.6.${{ github.run_number }}" listo/* --repo "$GITHUB_REPOSITORY" --latest=false --title "PALOMINA POS para Windows y Mac 1.6.${{ github.run_number }}" --notes "Instaladores sin firma comercial: Windows y Mac mostrarán un aviso la primera vez. No se han probado con impresoras físicas."

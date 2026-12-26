@@ -128,7 +128,7 @@ let ped={};const pedVivos=()=>Object.keys(ped).filter(f=>ped[f].some(i=>cart[i])
 let vid=uid("v"),cobrando=false;
 $("cobrar").onclick=async()=>{if(cobrando||ver)return;
  const items=Object.entries(cart).filter(([id])=>D[id]&&partes(id).every(c=>D[c.id])).map(([id,q])=>({id,q,n:D[id].n,p:Math.round(linea(id,q)*100)/100,partes:partes(id),costo:D[id].t==="z"?D[id].costo:partes(id).reduce((a,c)=>a+(D[c.id].costo||0)*c.q,0),...(D[id].tr?{tr:D[id].tr}:{})}));if(!items.length)return;
- const pago=$("pago").value,avisa=(t,el)=>{$("ticket").textContent="⚠️ "+t;el?.focus()},v={t:"v",f:Date.now(),items,sub:Math.round(subtotal()*100)/100,total:total(),costo:items.reduce((a,i)=>a+i.costo*i.q,0),pago,cliente:$("cli").value.trim(),abonos:[],vendedor:yo?yo.n:"",canje:premio()?50:0};const peds=pedVivos(),ya=peds.find(ventaDe);if(ya)return avisa(`El pedido ${ya} ya se cobró. Quita sus conceptos del ticket.`);if(peds.length)v.peds=peds;
+ const pago=$("pago").value,avisa=(t,el)=>{$("ticket").textContent="⚠️ "+t;el?.focus()},v={t:"v",f:Date.now(),items,sub:Math.round(subtotal()*100)/100,total:total(),costo:items.reduce((a,i)=>a+i.costo*i.q,0),pago,cliente:$("cli").value.trim(),abonos:[],vendedor:yo?yo.n:"",canje:premio()?50:0};const ficha_=deCliente(v.cliente);if(ficha_?.id)v.cid=ficha_.id;const peds=pedVivos(),ya=peds.find(ventaDe);if(ya)return avisa(`El pedido ${ya} ya se cobró. Quita sus conceptos del ticket.`);if(peds.length)v.peds=peds;
  if(pago==="Fiado"&&!v.cliente){$("cli").closest("details").open=true;return avisa("Escribe el nombre del cliente.",$("cli"))}
  if(pago==="Efectivo"&&$("recibe").value&&num("recibe")<v.total)return avisa("El efectivo no alcanza. Faltan "+m(v.total-num("recibe"))+".",$("recibe"));
  if(pago==="Mixto"){v.pagos=[["Efectivo","mx1"],["Tarjeta","mx2"],["Transferencia","mx3"]].map(([p,i])=>({pago:p,monto:num(i)})).filter(x=>x.monto);if(Math.abs(v.pagos.reduce((a,x)=>a+x.monto,0)-v.total)>.004)return avisa("Los pagos no suman el total.",$("mx1"))}
@@ -166,7 +166,7 @@ $("gcom").onclick=()=>{const id=$("xp").value,p=D[id],q=Math.floor(num("xq")),mo
  enLote(()=>recibir(id,q,monto,$("xn").value.trim(),{caja:$("xcaja").checked}));$("xq").value=$("xt").value="";$("xmsg").textContent="✅ Compra registrada."};
 $("resp").onclick=async()=>{try{await dl.save({filename:"respaldo-"+MARCA.archivo+"-"+new Date().toISOString().slice(0,10)+".json",data:JSON.stringify(Object.fromEntries(Object.entries(D).filter(([,d])=>d.t!=="z"&&(modo!=="nube"||d.t!=="u"))))});localStorage.setItem("pv.respaldo",Date.now());$("rmsg").textContent="✅ Respaldo descargado.";render()}catch(e){}};
 $("rest").onchange=async e=>{const archivo=e.target.files[0];if(!archivo)return;
- try{const datos=Object.entries(JSON.parse(await archivo.text())).filter(([id,d])=>/^\w+$/.test(id)&&d&&/^[pvgkmcnlabjrofqihx]$/.test(d.t)).sort((a,b)=>(b[1].t==="f")-(a[1].t==="f"));
+ try{const datos=Object.entries(JSON.parse(await archivo.text())).filter(([id,d])=>/^\w+$/.test(id)&&d&&/^[pvgkmcnlabjrofqihxw]$/.test(d.t)).map(x=>[x,"flv".indexOf(x[1].t)]).sort((a,b)=>(a[1]<0?2.5:a[1])-(b[1]<0?2.5:b[1])||(+a[0][1].f||0)-(+b[0][1].f||0)).map(x=>x[0]);
   const limpio=(k,v)=>["costo","precio","s","min","may","mq","monto","total","dif","f","v","q","fondo","contado","esp","psug","pmin","pmay","pa","pn","ca","cn"].includes(k)?Number(v)||0:v;
   await enLote(async()=>{for(const [id,d] of datos)await put(id,JSON.parse(JSON.stringify(d),limpio))});
   await anotar("Respaldo","Recuperó "+datos.length+" registros");$("rmsg").textContent="Se recuperaron "+datos.length+" registros."}
@@ -183,11 +183,10 @@ function mas(){
  $("comp").innerHTML="<h2>Este mes contra el anterior</h2>"+[["Este mes",A],["Mes anterior",B]].map(([t,x])=>row(t+"<br><small>Ganancia neta "+m(x[1])+"</small>",m(x[0]))+`<progress max="${max}" value="${x[0]}" style="width:100%"></progress>`).join("")}
 $("genc").onclick=()=>{const cliente=$("ec").value.trim(),n=$("ed").value.trim(),total=num("ep");if(!cliente||!n||!total){$("emsg").textContent="Escribe cliente, trabajo y precio.";return}
  const costo=num("eco"),ant=Math.min(num("ea"),total),f=Date.now();
- put(uid("v"),{t:"v",f,cliente,total,costo,pago:"Fiado",entrega:$("ef").value,items:[{id:"enc",q:1,n,costo}],abonos:ant?[{f,monto:ant,pago:"Efectivo"}]:[]});
+ put(uid("v"),{t:"v",f,cliente,...(deCliente(cliente)?.id?{cid:deCliente(cliente).id}:{}),total,costo,pago:"Fiado",entrega:$("ef").value,items:[{id:"enc",q:1,n,costo}],abonos:ant?[{f,monto:ant,pago:"Efectivo"}]:[]});
  ["ec","ed","ep","eco","ea","ef"].forEach(i=>$(i).value="");$("emsg").textContent="Encargo guardado."};
 const vendidos=id=>VD[id]||0;
-function clientes(){const C={};all("l").forEach(l=>C[l.n.toLowerCase()]={n:l.n,veces:0,total:0});all("v").forEach(v=>{if(!v.cliente)return;const k=v.cliente.toLowerCase(),c=C[k]||(C[k]={n:v.cliente,veces:0,total:0});c.veces++;c.total+=v.total});
- const L=Object.values(C).sort((a,b)=>b.total-a.total),yo=C[$("cli").value.trim().toLowerCase()];
+function clientes(){const L=[...dirClientes().values()].map(c=>({n:c.n,veces:c.V.length,total:c.total})).sort((a,b)=>b.total-a.total),q=$("cli").value.trim(),d=q&&deCliente(q),yo=d&&{veces:d.V.length};
  $("lcli").innerHTML=L.map(c=>`<option value="${esc(c.n)}"></option>`).join("");
  $("cinfo").textContent=yo?"Lleva "+yo.veces+" compras"+(yo.veces>=5?". ¡Cliente frecuente! Puedes darle descuento.":""):"";
  $("frec").innerHTML="<h2>Mejores clientes</h2>"+(L.filter(c=>c.veces).slice(0,5).map(c=>row(`${esc(c.n)}<br><small>${c.veces} compras</small>`,m(c.total),`<button data-ci="cliente" data-cid="${esc(c.n)}" aria-label="Estado de cuenta">📄</button>`)).join("")||"<small>Anota el nombre del cliente al cobrar para verlo aquí.</small>")}

@@ -26,6 +26,8 @@ jobs:
         run: sudo bash pruebas/base.sh && python3 pruebas/servidor.py
       - name: Negocio y nube
         run: python3 pruebas/app.py
+      - name: Tareas y clientes
+        run: sudo bash pruebas/base.sh && python3 pruebas/operacion.py
       - name: Módulos
         run: python3 pruebas/modulos.py
       - name: Precios y proveedores

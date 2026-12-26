@@ -3,7 +3,7 @@ const{app,BrowserWindow,ipcMain,shell,Menu,session,protocol,net,dialog}=require(
 const WEB=path.join(__dirname,"..","web"),INICIO="palomina://app/index.html";let win;
 protocol.registerSchemesAsPrivileged([{scheme:"palomina",privileges:{standard:true,secure:true,supportFetchAPI:true,stream:true}}]);
 // Quien ya usaba el programa con su nombre anterior conserva sus datos: se sigue usando la misma carpeta.
-{const base=app.getPath("appData"),antes=path.join(base,"PALOMINA POS");if(app.getPath("userData")===path.join(base,app.getName())&&fs.existsSync(antes))app.setPath("userData",antes)}
+{const base=app.getPath("appData"),propia=path.join(base,app.getName()),antes=path.join(base,"COBRIVO POS"),con=d=>fs.existsSync(path.join(d,"IndexedDB"));if(app.getPath("userData")===propia&&!con(propia)&&con(antes))app.setPath("userData",antes)}
 if(!app.requestSingleInstanceLock())app.quit();
 app.on("second-instance",()=>{if(win){if(win.isMinimized())win.restore();win.focus()}});
 const seguro=w=>{w.webContents.setWindowOpenHandler(({url})=>{if(/^https:\/\//.test(url))shell.openExternal(url);return{action:"deny"}});w.webContents.on("will-navigate",e=>e.preventDefault())};

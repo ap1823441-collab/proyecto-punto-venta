@@ -1,5 +1,5 @@
 "use strict";
-/* Pantalla «Investigar» de COBRIVO PRICE: una búsqueda, varias fuentes a la vez, foto, voz y guardado rápido. */
+/* Pantalla «Investigar» de PALOMINA PRICE: una búsqueda, varias fuentes a la vez, foto, voz y guardado rápido. */
 const FUENTES=P_.fuentes({nube:d=>Nube.funcion("investigar",d),misDatos:q=>misPrecios(q)}),MEMB=P_.memoria(localStorage);
 let revision=null,bEleg=null,buscando=0,orden="unit";
 const elegidas=()=>{try{const x=JSON.parse(localStorage.getItem("pv.fuentes"));if(Array.isArray(x)&&x.length)return new Set(x)}catch(e){}return new Set(["mis","google","nac"])};
@@ -23,7 +23,7 @@ const marcar=L=>L.forEach(x=>{if(x.no===undefined)x.no=x.nivel==="baja"||!!x.rar
 // Investiga en todas las fuentes elegidas a la vez.
 async function investigar(solo,forzar){const q=$("piq").value.trim();if(q.length<3||buscando)return;const yo_=++investigar.n;buscando=yo_;const S=elegidas(),e=elem(selE),ant=solo?revision:null,F=FUENTES.filter(f=>solo?f.id===solo:S.has(f.id));if(!e)bEleg=q;$("pimsg").textContent="";document.activeElement?.blur?.();
  const pon=f=>{if(investigar.n!==yo_||$("piq").value.trim()!==q)return;const pre=revision?.lista||[],de=x=>pre.find(y=>y.q.prov===x.q.prov&&y.q.precio===x.q.precio&&y.q.exacto===x.q.exacto),L=ant?P_.juntar(q,[...ant.lista.map(x=>x.q),...f.lista.map(x=>x.q)],refDe(e)):f.lista;L.forEach(x=>{const y=de(x);if(y?.tocado){x.no=y.no;x.tocado=true}});marcar(L);revision={lista:L,mal:ant?[...ant.mal,...f.mal]:f.mal,estados:ant?ant.estados.map(s=>f.estados.find(y=>y.id===s.id)||s):f.estados,fuente:"Búsqueda simultánea"};pintaRev()};
- render();try{const r=await P_.buscar({consulta:q,fuentes:F,ref:refDe(e),mem:MEMB,forzar,aviso:pon,sirve:f=>f.local?"":modo!=="nube"?"Conecta tu nube para usarla":!navigator.onLine?"Sin internet":""});r.estados.filter(s=>s.e==="falla").forEach(s=>Registro.anota("COBRIVO PRICE",s.n+": "+s.txt))}finally{if(buscando===yo_)buscando=0;render()}}
+ render();try{const r=await P_.buscar({consulta:q,fuentes:F,ref:refDe(e),mem:MEMB,forzar,aviso:pon,sirve:f=>f.local?"":modo!=="nube"?"Conecta tu nube para usarla":!navigator.onLine?"Sin internet":""});r.estados.filter(s=>s.e==="falla").forEach(s=>Registro.anota("PALOMINA PRICE",s.n+": "+s.txt))}finally{if(buscando===yo_)buscando=0;render()}}
 investigar.n=0;
 // Guarda la investigación; si el producto es nuevo crea su ficha. No toca el inventario.
 async function guardarCotis(L,fuente,q,extra){const e=elem(selE);let fid,n=0;await enLote(()=>{if(e)fid=asegurar(e);else{fid=uid("f");put(fid,fichaNueva({n:q.slice(0,120),...extra}))}selE=fid;revision=null;const f=Date.now(),ya=new Set((agrupa("q","fid").get(fid)||[]).filter(x=>!x.anul).map(x=>[x.prov,x.exacto,x.url,x.precio,fdia(x.f)].join("|"))),iid=uid("i");for(const{no,fid_,tienda,mio,fav,ya:_,...c}of L){const k=[c.prov,c.exacto,c.url,c.precio,fdia(c.f)].join("|");if(ya.has(k))continue;ya.add(k);put(uid("q")+n.toString(36),{t:"q",fid,iid,...c,u:yo.n});n++}put(iid,{t:"i",fid,f,q:q.slice(0,120),fuente,n,u:yo.n});return put(fid,{...D[fid],finv:f})});return n}

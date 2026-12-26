@@ -118,7 +118,7 @@ def abrir():
     t = time.time()
     while time.time() - t < 45:  # la primera pantalla de la app tiene que aparecer sola
         time.sleep(2)
-        if [n for n in ver() if n['pkg'] == P and ('COBRIVO' in n['txt'] or 'PALOMINA' in n['txt'] or n['id'] in ('lu', 'ci-imprimir', 'nom'))]:
+        if [n for n in ver() if n['pkg'] == P and ('PALOMINA' in n['txt'] or 'PALOMINA' in n['txt'] or n['id'] in ('lu', 'ci-imprimir', 'nom'))]:
             if time.time() - t > 15: print(f'arranque lento: {time.time() - t:.0f} s')
             return
     subprocess.run(['bash', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'diagnostico.sh')])
@@ -304,7 +304,7 @@ def actualizar(version):
     try: sube_version(version)
     except Exception:
         foto('IMGACT'); print('al fallar estaba instalada:', re.findall(r'versionName=(\S+)', adb('shell', 'dumpsys', 'package', P))[:1], '| pantalla:', [n['txt'] for n in ver() if n['txt'].strip()][:14])  # que un tropiezo aquí no deje la versión vieja puesta para las demás pruebas
-        adb('uninstall', P); adb('install', 'apk/COBRIVO-POS.apk'); adb('shell', 'pm', 'clear', P); time.sleep(3); abrir(); raise
+        adb('uninstall', P); adb('install', 'apk/PALOMINA-POS.apk'); adb('shell', 'pm', 'clear', P); time.sleep(3); abrir(); raise
 
 def sube_version(version):
     """Instala una versión ya publicada, guarda datos y pone la nueva encima, como lo hará el usuario."""
@@ -318,7 +318,7 @@ def sube_version(version):
         for i, t in [('pn', 'Goma'), ('pco', '2'), ('pp', '7'), ('ps', '9')]: escribir(i, t)
         tocar(id='gprod'); time.sleep(1); menu_vieja('Vender')
     esperar(txt='Quedan 9'); tocar(txt='Goma', cls='Button'); tocar(id='cobrar'); esperar(txt='Venta guardada')
-    adb('shell', 'am', 'force-stop', P); s = adb('install', '-r', 'apk/COBRIVO-POS.apk')
+    adb('shell', 'am', 'force-stop', P); s = adb('install', '-r', 'apk/PALOMINA-POS.apk')
     if 'Success' not in s: raise RuntimeError('No se instaló encima: ' + s)
     abrir(); esperar(id='lu'); entrar(False); esperar(txt='Centro de operaciones'); menu('Vender'); esperar(txt='Goma'); esperar(txt='Quedan 8'); foto('IMG2'); print('de', version, 'a', adb('shell', 'dumpsys', 'package', P).split('versionName=')[1][:12])
     adb('shell', 'am', 'force-stop', P); time.sleep(2); adb('shell', 'pm', 'clear', P); time.sleep(3); adb('logcat', '-c'); abrir()

@@ -58,7 +58,7 @@ public class SelectorArchivos extends BridgeWebChromeClient {
             }
             return FileProvider.getUriForFile(puente.getContext(), puente.getContext().getPackageName() + ".fileprovider", f);
         } catch (Exception x) {
-            Log.w("COBRIVO", "No se copió el archivo elegido: " + x.getClass().getSimpleName());
+            Log.w("PALOMINA", "No se copió el archivo elegido: " + x.getClass().getSimpleName());
             borra(d);
             return u;
         }

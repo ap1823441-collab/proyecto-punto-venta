@@ -1,6 +1,6 @@
 {
   "appId": "mx.palomina.pos",
-  "appName": "COBRIVO POS",
+  "appName": "PALOMINA POS",
   "webDir": "web",
   "android": {
     "path": "android-app"

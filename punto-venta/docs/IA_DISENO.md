@@ -10,9 +10,9 @@ Crear stickers y etiquetas, y sugerir colores, letras y composición. Usa la fun
 
 1. Crea una clave en https://platform.claude.com y ponle saldo.
 2. En Supabase, abre Edge Functions, luego Secrets, y agrega `ANTHROPIC_API_KEY`. Nunca la pongas en la app ni en GitHub.
-3. En COBRIVO, conecta tu nube y entra con tu cuenta.
+3. En PALOMINA, conecta tu nube y entra con tu cuenta.
 
-Opcionales: `TOPE_DISENO` (usos por día, 100 si no se pone) y `MODELO_DISENO`. El cupo diario se comparte con las investigaciones de COBRIVO PRICE. Cada dibujo cuenta como un uso.
+Opcionales: `TOPE_DISENO` (usos por día, 100 si no se pone) y `MODELO_DISENO`. El cupo diario se comparte con las investigaciones de PALOMINA PRICE. Cada dibujo cuenta como un uso.
 
 ## Límites
 

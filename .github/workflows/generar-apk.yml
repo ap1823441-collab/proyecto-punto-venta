@@ -1,4 +1,4 @@
-name: Generar APK COBRIVO POS
+name: Generar APK PALOMINA POS
 
 on:
   workflow_dispatch:
@@ -30,7 +30,7 @@ jobs:
             rm -rf punto-venta && unzip -oq cobrivo-pos.zip && git rm -q --cached cobrivo-pos.zip && rm cobrivo-pos.zip
             if find punto-venta -iname '*.p12' -o -iname '*.jks' -o -iname 'LLAVE_*' | grep -q .; then echo "::error::El ZIP contiene una llave privada. No se publica."; exit 1; fi
             git add punto-venta
-            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Actualizar código de COBRIVO POS"
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Actualizar código de PALOMINA POS"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -88,7 +88,7 @@ jobs:
           T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           mkdir -p salida
           "$T/zipalign" -p -f 4 android-app/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/a.apk"
-          "$T/apksigner" sign --ks "$K" --ks-type PKCS12 --ks-pass env:CLAVE --out salida/COBRIVO-POS.apk "$RUNNER_TEMP/a.apk"
+          "$T/apksigner" sign --ks "$K" --ks-type PKCS12 --ks-pass env:CLAVE --out salida/PALOMINA-POS.apk "$RUNNER_TEMP/a.apk"
           # Versiones ya publicadas, para probar que la nueva se instala encima. Con la llave temporal se vuelven a firmar igual que la nueva; con la real se usan intactas.
           mkdir -p anteriores; B="https://github.com/$GITHUB_REPOSITORY/releases/download"
           curl -fsSL --retry 5 -o anteriores/1.1.12.apk "$B/android-v1.1.12/PALOMINA-POS.apk"
@@ -96,14 +96,14 @@ jobs:
           curl -fsSL --retry 5 -o anteriores/1.7.55.apk "$B/android-v1.7.55/COBRIVO-POS.apk"
           if [ -z "$LLAVE" ]; then for a in anteriores/*.apk; do "$T/apksigner" sign --ks "$K" --ks-type PKCS12 --ks-pass env:CLAVE "$a"; done; fi
           rm -f "$K" salida/*.idsig anteriores/*.idsig
-          "$T/apksigner" verify --verbose --print-certs salida/COBRIVO-POS.apk | tee "$RUNNER_TEMP/firma.txt"
+          "$T/apksigner" verify --verbose --print-certs salida/PALOMINA-POS.apk | tee "$RUNNER_TEMP/firma.txt"
           # Huella pública de la firma instalada en los celulares. Con otra llave Android no actualiza y habría que desinstalar, perdiendo los datos.
           HUELLA=2856cff67aec992aefbc5094368de8c63283c2d653106df62dbfb648cbf2b38d
           if [ -n "$LLAVE" ] && ! grep -q "certificate SHA-256 digest: $HUELLA" "$RUNNER_TEMP/firma.txt"; then echo "::error::LLAVE_ANDROID no es la llave de las versiones publicadas. No se publica nada."; exit 1; fi
-          "$T/aapt2" dump badging salida/COBRIVO-POS.apk | grep -E '^(package|application-label:|minSdk|sdkVersion|targetSdk)'
-          (cd salida && sha256sum COBRIVO-POS.apk | tee COBRIVO-POS.apk.sha256)
+          "$T/aapt2" dump badging salida/PALOMINA-POS.apk | grep -E '^(package|application-label:|minSdk|sdkVersion|targetSdk)'
+          (cd salida && sha256sum PALOMINA-POS.apk | tee PALOMINA-POS.apk.sha256)
       - uses: actions/upload-artifact@v4
-        with: { name: COBRIVO-POS-APK, path: punto-venta/salida/, if-no-files-found: error, retention-days: 30 }
+        with: { name: PALOMINA-POS-APK, path: punto-venta/salida/, if-no-files-found: error, retention-days: 30 }
       - uses: actions/upload-artifact@v4
         with: { name: versiones-anteriores, path: punto-venta/anteriores/, if-no-files-found: error, retention-days: 5 }
 
@@ -115,7 +115,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { ref: "${{ needs.preparar.outputs.sha }}" }
       - uses: actions/download-artifact@v4
-        with: { name: COBRIVO-POS-APK, path: apk }
+        with: { name: PALOMINA-POS-APK, path: apk }
       - name: Activar aceleración del Android virtual
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -142,7 +142,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: |
-            bash punto-venta/pruebas/android.sh apk/COBRIVO-POS.apk
+            bash punto-venta/pruebas/android.sh apk/PALOMINA-POS.apk
             adb install -r /tmp/receptor.apk
             python3 punto-venta/pruebas/funciones_android.py
       - name: Registro de la impresora de prueba
@@ -164,7 +164,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
-        with: { name: COBRIVO-POS-APK, path: apk }
+        with: { name: PALOMINA-POS-APK, path: apk }
       - uses: actions/download-artifact@v4
         with: { name: prueba-android, path: prueba }
       - name: Exigir que la actualización haya conservado los datos
@@ -174,5 +174,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           PREVIA=(); if [ "$(cat prueba/funciones.txt)" != si ]; then PREVIA=(--prerelease); echo "::warning::Alguna prueba de funciones falló. Se publica como versión previa."; fi
-          { echo "APK Release firmado de COBRIVO POS. Descarga COBRIVO-POS.apk en tu celular y ábrelo."; echo; cat prueba/resultado.md; echo; echo "SHA-256:"; cat apk/COBRIVO-POS.apk.sha256; } > notas.md
-          gh release create "${PREVIA[@]}" "android-v1.7.${{ github.run_number }}" apk/COBRIVO-POS.apk apk/COBRIVO-POS.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "${{ needs.preparar.outputs.sha }}" --title "COBRIVO POS Android 1.7.${{ github.run_number }}" --notes-file notas.md
+          { echo "APK Release firmado de PALOMINA POS. Descarga PALOMINA-POS.apk en tu celular y ábrelo."; echo; cat prueba/resultado.md; echo; echo "SHA-256:"; cat apk/PALOMINA-POS.apk.sha256; } > notas.md
+          gh release create "${PREVIA[@]}" "android-v1.7.${{ github.run_number }}" apk/PALOMINA-POS.apk apk/PALOMINA-POS.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "${{ needs.preparar.outputs.sha }}" --title "PALOMINA POS Android 1.7.${{ github.run_number }}" --notes-file notas.md

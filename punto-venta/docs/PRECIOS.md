@@ -1,8 +1,8 @@
-# COBRIVO PRICE
+# PALOMINA PRICE
 
 ## Dónde se guarda
 
-Todo vive en la misma base de COBRIVO POS (IndexedDB en el equipo y, si hay nube, la tabla `registros` de Supabase). No hay una segunda base ni se copia el inventario. No hizo falta migrar datos.
+Todo vive en la misma base de PALOMINA POS (IndexedDB en el equipo y, si hay nube, la tabla `registros` de Supabase). No hay una segunda base ni se copia el inventario. No hizo falta migrar datos.
 
 | Tipo | Qué es | Se puede cambiar |
 |---|---|---|

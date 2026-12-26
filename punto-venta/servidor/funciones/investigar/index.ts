@@ -1,4 +1,4 @@
-// Función de Supabase para COBRIVO PRICE. Las claves viven en los secretos del proyecto, nunca en la app ni en el repositorio.
+// Función de Supabase para PALOMINA PRICE. Las claves viven en los secretos del proyecto, nunca en la app ni en el repositorio.
 import { dolar, foto, google, investigar } from "./nucleo.mjs";
 const cab = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Content-Type": "application/json" };
 const sale = (estado: number, d: unknown) => new Response(JSON.stringify(d), { status: estado, headers: cab });
