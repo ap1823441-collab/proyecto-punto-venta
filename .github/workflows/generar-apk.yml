@@ -89,12 +89,22 @@ jobs:
           mkdir -p salida
           "$T/zipalign" -p -f 4 android-app/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/a.apk"
           "$T/apksigner" sign --ks "$K" --ks-type PKCS12 --ks-pass env:CLAVE --out salida/COBRIVO-POS.apk "$RUNNER_TEMP/a.apk"
-          rm -f "$K" salida/*.idsig
-          "$T/apksigner" verify --verbose --print-certs salida/COBRIVO-POS.apk
+          # Versiones ya publicadas, para probar que la nueva se instala encima. Con la llave temporal se vuelven a firmar igual que la nueva; con la real se usan intactas.
+          mkdir -p anteriores; B="https://github.com/$GITHUB_REPOSITORY/releases/download"
+          curl -fsSL --retry 5 -o anteriores/1.1.12.apk "$B/android-v1.1.12/PALOMINA-POS.apk"
+          curl -fsSL --retry 5 -o anteriores/1.7.51.apk "$B/android-v1.7.51/COBRIVO-POS.apk"
+          if [ -z "$LLAVE" ]; then for a in anteriores/*.apk; do "$T/apksigner" sign --ks "$K" --ks-type PKCS12 --ks-pass env:CLAVE "$a"; done; fi
+          rm -f "$K" salida/*.idsig anteriores/*.idsig
+          "$T/apksigner" verify --verbose --print-certs salida/COBRIVO-POS.apk | tee "$RUNNER_TEMP/firma.txt"
+          # Huella pública de la firma instalada en los celulares. Con otra llave Android no actualiza y habría que desinstalar, perdiendo los datos.
+          HUELLA=2856cff67aec992aefbc5094368de8c63283c2d653106df62dbfb648cbf2b38d
+          if [ -n "$LLAVE" ] && ! grep -q "certificate SHA-256 digest: $HUELLA" "$RUNNER_TEMP/firma.txt"; then echo "::error::LLAVE_ANDROID no es la llave de las versiones publicadas. No se publica nada."; exit 1; fi
           "$T/aapt2" dump badging salida/COBRIVO-POS.apk | grep -E '^(package|application-label:|minSdk|sdkVersion|targetSdk)'
           (cd salida && sha256sum COBRIVO-POS.apk | tee COBRIVO-POS.apk.sha256)
       - uses: actions/upload-artifact@v4
         with: { name: COBRIVO-POS-APK, path: punto-venta/salida/, if-no-files-found: error, retention-days: 30 }
+      - uses: actions/upload-artifact@v4
+        with: { name: versiones-anteriores, path: punto-venta/anteriores/, if-no-files-found: error, retention-days: 5 }
 
   probar:
     needs: [preparar, compilar]
@@ -119,11 +129,8 @@ jobs:
           sleep 3; cat /tmp/ippeve.log; ss -ltn | grep -E '8631|9100'
       - name: Armar el receptor que ocupa el lugar de WhatsApp en la prueba
         run: bash punto-venta/pruebas/receptor/armar.sh
-      - name: Descargar la versión anterior para probar la actualización
-        # Android solo actualiza si la firma es la misma, así que con la llave temporal no se puede probar.
-        if: needs.compilar.outputs.firmado == 'si'
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release download android-v1.1.12 --repo "$GITHUB_REPOSITORY" --pattern PALOMINA-POS.apk --output anterior.apk
+      - uses: actions/download-artifact@v4
+        with: { name: versiones-anteriores, path: anteriores }
       - name: Instalar y abrir en un Android virtual
         env: { IPP: "10.0.2.2:8631", COLA: /tmp/cola }
         uses: reactivecircus/android-emulator-runner@v2
@@ -159,6 +166,8 @@ jobs:
         with: { name: COBRIVO-POS-APK, path: apk }
       - uses: actions/download-artifact@v4
         with: { name: prueba-android, path: prueba }
+      - name: Exigir que la actualización haya conservado los datos
+        run: '[ "$(grep -c "✅ Actualizar desde la versión" prueba/resultado.md)" = 2 ] || { echo "::error::No se comprobó que la actualización conserve los datos. No se publica."; exit 1; }'
       - name: Publicar Release
         env:
           GH_TOKEN: ${{ github.token }}

@@ -259,21 +259,27 @@ def termica():
     boton('ci-imprimir'); esperar(txt='ticket recibido, sin errores', seg=40); b = open('/tmp/termica.bin', 'rb').read(); print('térmica recibió', len(b), 'bytes')
     if not (b.startswith(b'\x1b@\x1dv0\0\x48\0') and b.endswith(b'\x1dVB\0')): raise RuntimeError('El ticket llegó mal')
 
-def actualizar():
-    try: sube_version()
+def actualizar(version):
+    try: sube_version(version)
     except Exception:
         foto('IMGACT'); print('al fallar estaba instalada:', re.findall(r'versionName=(\S+)', adb('shell', 'dumpsys', 'package', P))[:1], '| pantalla:', [n['txt'] for n in ver() if n['txt'].strip()][:14])  # que un tropiezo aquí no deje la versión vieja puesta para las demás pruebas
         adb('uninstall', P); adb('install', 'apk/COBRIVO-POS.apk'); adb('shell', 'pm', 'clear', P); time.sleep(3); abrir(); raise
 
-def sube_version():
-    """Instala la versión publicada anterior, guarda datos y pone la nueva encima, como lo hará el usuario."""
-    adb('uninstall', P); adb('install', 'anterior.apk'); abrir(); entrar(True)
-    tocar(menu=True, txt='Productos'); arriba()
-    for i, t in [('pn', 'Goma'), ('pco', '2'), ('pp', '7'), ('ps', '9')]: escribir(i, t)
-    tocar(id='gprod'); time.sleep(1); tocar(menu=True, txt='Vender'); arriba(); esperar(txt='Quedan 9'); tocar(txt='Goma', cls='Button'); tocar(id='cobrar'); esperar(txt='Venta guardada')
+def sube_version(version):
+    """Instala una versión ya publicada, guarda datos y pone la nueva encima, como lo hará el usuario."""
+    adb('uninstall', P); adb('install', f'anteriores/{version}.apk'); abrir(); entrar(True)
+    if version == '1.1.12':
+        tocar(menu=True, txt='Productos'); arriba()
+        for i, t in [('pn', 'Goma'), ('pco', '2'), ('pp', '7'), ('ps', '9')]: escribir(i, t)
+        tocar(id='gprod'); time.sleep(1); tocar(menu=True, txt='Vender'); arriba()
+    else:
+        menu('Productos'); tocar(txt='+ Agregar producto')
+        for i, t in [('pn', 'Goma'), ('pco', '2'), ('pp', '7'), ('ps', '9')]: escribir(i, t)
+        tocar(id='gprod'); time.sleep(1); menu('Vender')
+    esperar(txt='Quedan 9'); tocar(txt='Goma', cls='Button'); tocar(id='cobrar'); esperar(txt='Venta guardada')
     adb('shell', 'am', 'force-stop', P); s = adb('install', '-r', 'apk/COBRIVO-POS.apk')
     if 'Success' not in s: raise RuntimeError('No se instaló encima: ' + s)
-    abrir(); esperar(id='lu'); entrar(False); esperar(txt='Panel principal'); menu('Vender'); esperar(txt='Goma'); esperar(txt='Quedan 8'); foto('IMG2'); print(adb('shell', 'dumpsys', 'package', P).split('versionName=')[1][:12])
+    abrir(); esperar(id='lu'); entrar(False); esperar(txt='Panel principal'); menu('Vender'); esperar(txt='Goma'); esperar(txt='Quedan 8'); foto('IMG2'); print('de', version, 'a', adb('shell', 'dumpsys', 'package', P).split('versionName=')[1][:12])
     adb('shell', 'am', 'force-stop', P); time.sleep(2); adb('shell', 'pm', 'clear', P); time.sleep(3); adb('logcat', '-c'); abrir()
 
 def caja():
@@ -368,7 +374,7 @@ def registro():
 UNA_VEZ_MAS = (precios, imprimir, whatsapp, ipp, termica, archivos, pro)  # fotografias no se repite: ahí se escondió una falla real
 if __name__ == '__main__' and 'unittest' not in sys.argv:
     adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0'); adb('shell', 'am', 'force-stop', P); time.sleep(2); adb('shell', 'pm', 'clear', P); time.sleep(3); adb('logcat', '-c'); abrir()
-    for n, f in ([('Actualizar desde la versión 1.1.12 conserva los datos', actualizar)] if os.path.exists('anterior.apk') else []) + [('Crear administrador y entrar', lambda: entrar(True)), ('Alta de producto e inventario', producto), ('Venta descuenta inventario', venta),
+    for n, f in [(f'Actualizar desde la versión {v} conserva los datos', lambda v=v: actualizar(v)) for v in ('1.1.12', '1.7.51') if os.path.exists(f'anteriores/{v}.apk')] + [('Crear administrador y entrar', lambda: entrar(True)), ('Alta de producto e inventario', producto), ('Venta descuenta inventario', venta),
                  ('Los datos siguen tras cerrar la app', persistencia), ('Abrir caja, vender y cuadrar el efectivo', caja), ('Permiso y cámara del escáner', escaner), ('Investigador de precios y calculadora', precios), ('Impresión con la ventana de Android', imprimir), ('Archivo entregado a WhatsApp (receptor de prueba)', whatsapp), ('Impresión directa IPP por red', ipp), ('Impresión directa ESC/POS por red', termica), ('Varias marcas: IPP 1.1, conexión protegida y búsqueda', varias), ('Módulo PORTAL explica cómo conectarse', portal), ('Abre el selector de archivos', archivos), ('Editor PRO: diseñar, imprimir y cobrar', pro), ('Fotografías: elegir, llenar y cantidad por hoja', fotografias), ('La barra de estado se lee', barra), ('Sin errores críticos en Logcat', registro)]: prueba(n, f)
     bien = all(o for _, o, _ in res)
     open('prueba/resultado.md', 'w').write('Pruebas en Android 14 virtual:\n\n' + '\n'.join(f"- {'✅' if o else '❌'} {n}{': ' + d if d else ''}" for n, o, d in res) + '\n- ⚪ No se prueban aquí: papel real, Bluetooth, USB, WhatsApp real y Supabase.\n')
