@@ -24,6 +24,9 @@ create table if not exists public.invitaciones(
   rol text not null check (rol in ('admin','cajero')),
   vence timestamptz not null default now() + interval '7 days',
   usada boolean not null default false);
+-- Relaciones que se recorrían completas al borrar un negocio o una cuenta.
+create index if not exists invitaciones_negocio on public.invitaciones(negocio_id);
+create index if not exists miembros_usuario on public.miembros(user_id);
 
 -- Cada venta, producto, gasto, etc. es un registro de UN negocio.
 create table if not exists public.registros(
@@ -37,6 +40,8 @@ create index if not exists registros_version on public.registros(negocio_id, ver
 
 -- El tipo va en datos->>'t': p producto, f ficha del catálogo maestro, q cotización, i investigación, h historial de costo o precio, x propuesta de precio…
 create index if not exists registros_tipo on public.registros(negocio_id, (datos->>'t'));
+-- Folios de PORTAL cobrados en cada venta: datos->'peds'.
+create index if not exists registros_pedidos on public.registros using gin ((datos->'peds')) where datos ? 'peds';
 create index if not exists registros_ficha on public.registros(negocio_id, (datos->>'fid')) where datos ? 'fid';
 
 -- Investigaciones automáticas hechas por día, para no gastar de más.
@@ -162,7 +167,7 @@ create or replace function public.pv_aplicar(p_neg uuid, yo public.miembros, o j
 language plpgsql security definer set search_path = '' as $$
 declare
   k text := o->>'k'; v_id text := o->>'id'; d jsonb := o->'d'; r public.registros; hay boolean; vivo boolean;
-  v bigint; t text; n numeric; resta numeric;
+  v bigint; t text; n numeric; resta numeric; folio text;
 begin
   if k in ('miembro','baja') then
     if yo.rol <> 'admin' then return 'Solo el administrador cambia usuarios'; end if;
@@ -197,6 +202,16 @@ begin
         elsif d->>'pago' = 'Fiado' and not public.pv_puede(yo,'fiado') then return 'Sin permiso para vender fiado'; end if;
         if yo.rol <> 'admin' then d := d || jsonb_build_object('vendedor', yo.nombre); end if;
         if not public.pv_ve_costos(yo) then d := public.pv_costear(p_neg, d); end if;
+        -- Un pedido de PORTAL se cobra una sola vez. pv_sincronizar ya puso en fila a las cajas de este negocio.
+        if d ? 'peds' then
+          if jsonb_typeof(d->'peds') <> 'array' then return 'Pedido no válido'; end if;
+          select x into folio from jsonb_array_elements_text(d->'peds') x where exists (select 1 from public.registros
+            where negocio_id = p_neg and id <> v_id and not borrado and datos->>'t' = 'v' and datos ? 'peds' and datos->'peds' ? x) limit 1;
+          if folio is not null then return 'El pedido ' || folio || ' ya se cobró en otra venta. Esta venta no se guardó: devuelve el dinero al cliente'; end if;
+        end if;
+      else
+        -- El folio del pedido no cambia después de guardar la venta.
+        d := (d - 'peds') || case when r.datos ? 'peds' then jsonb_build_object('peds', r.datos->'peds') else '{}' end;
       end if;
     elsif t = 'p' then
       if not (public.pv_puede(yo,'inv') or (vivo and public.pv_puede(yo,'gas'))) then return 'Sin permiso para cambiar productos'; end if;

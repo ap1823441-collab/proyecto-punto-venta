@@ -45,6 +45,19 @@ s(C,n1,[{'op':'k2','k':'set','id':'vk','d':{'t':'v','total':18,'pago':'Efectivo'
 s(C,n1,[{'op':'k3','k':'set','id':'b1','d':{'t':'b','u':'Ana','txt':'x'}}]);ok('bitacora: autor real',get(A,n1,'b1')['u']=='Caro' and get(C,n1,'b1') is None)
 ok('bitacora no se borra ni edita',s(A,n1,[{'op':'k4','k':'del','id':'b1'}])['rechazadas'] and s(C,n1,[{'op':'k5','k':'set','id':'b1','d':{'t':'b','txt':'y'}}])['rechazadas'] and get(A,n1,'b1')['txt']=='x')
 ok('cajero no abre caja ni ve proveedores',len(s(C,n1,[{'op':'k6','k':'set','id':'a1','d':{'t':'a','fondo':1}},{'op':'k7','k':'set','id':'j1','d':{'t':'j','monto':1}},{'op':'k8','k':'set','id':'r1','d':{'t':'r','n':'X'}}])['rechazadas'])==3)
+# Un pedido de PORTAL se cobra una sola vez, aunque dos cajas lo intenten a la vez
+s(A,n1,[{'op':'pe0','k':'set','id':'p8','d':{'t':'p','n':'Folder','precio':5}},{'op':'pe1','k':'mov','id':'p8','n':100}])
+def cobra(i):t=[A,C][i%2];return s(t,n1,[{'op':f'pv{i}','k':'set','id':f'ped{i}','d':{'t':'v','total':10,'pago':'Efectivo','peds':['P-ABC234'],'items':[{'id':'p8','q':2,'n':'Folder','p':10,'partes':[{'id':'p8','q':1}]}]}},{'op':f'pm{i}','k':'mov','id':'p8','n':-2,'ref':f'ped{i}'}])['rechazadas']
+with cf.ThreadPoolExecutor(8) as e:R8=list(e.map(cobra,range(8)))
+g=[i for i in range(8) if not R8[i]];ok('8 cajas cobran el mismo pedido: queda una venta',len(g)==1 and sum(1 for x in s(A,n1)['registros'] if x['d'] and x['d'].get('peds'))==1)
+ok('el rechazo dice qué pasó y no baja existencias',all('P-ABC234' in R8[i][0]['motivo'] for i in range(8) if i not in g) and get(A,n1,'p8')['s']==98)
+v=get(A,n1,f'ped{g[0]}');s(A,n1,[{'op':'pf','k':'set','id':f'ped{g[0]}','d':{k:x for k,x in v.items() if k!='peds'}}]);ok('el folio no se quita después',get(A,n1,f'ped{g[0]}')['peds']==['P-ABC234'])
+ok('repetir el mismo envío no duplica',not cobra(g[0]) and get(A,n1,'p8')['s']==98)
+ok('folios mal formados: rechazados',s(A,n1,[{'op':'pg','k':'set','id':'pedx','d':{'t':'v','total':1,'pago':'Efectivo','peds':'P-ABC234'}}])['rechazadas'])
+s(A,n1,[{'op':'ph','k':'mov','id':'p8','n':2,'ref':f'ped{g[0]}'},{'op':'pi','k':'del','id':f'ped{g[0]}'}]);ok('si se cancela la venta, el pedido se puede cobrar otra vez',not cobra(20) and get(A,n1,'p8')['s']==98)
+u=lambda:nf.sql("select md5(string_agg(pg_get_functiondef(p.oid)||coalesce(p.proacl::text,''),'' order by p.proname)) from pg_proc p where pronamespace='public'::regnamespace").stdout
+a0=u();M4=nf.sql(open('servidor/migraciones/004_cobro_unico_e_indices.sql').read());ok('la migración 004 y la instalación completa dejan lo mismo',M4.returncode==0 and a0==u())
+ok('ninguna relación sin índice',nf.sql("select conrelid::regclass from pg_constraint c where contype='f' and connamespace='public'::regnamespace and not exists(select 1 from pg_index i where i.indrelid=c.conrelid and (i.indkey::int2[])[0:cardinality(c.conkey)-1]@>c.conkey)").stdout.strip()=='')
 s(A,n1,[{'op':'k9','k':'set','id':'a2','d':{'t':'a','fondo':100}},{'op':'ka','k':'set','id':'o1','d':{'t':'o','items':[]}}]);ok('caja y ordenes ocultas al cajero',get(A,n1,'a2')['fondo']==100 and get(C,n1,'a2') is None and get(C,n1,'o1') is None);ok('apertura no se modifica',s(A,n1,[{'op':'kb','k':'set','id':'a2','d':{'t':'a','fondo':1}}])['rechazadas'])
 S=lambda t,op,i,d,k='set':s(t,n1,[{'op':'cat'+op,'k':k,'id':i,'d':d}])['rechazadas']
 Q={'t':'q','fid':'f1','prov':'Tony','precio':54.32,'tipo':'pub','f':1766400000000}
