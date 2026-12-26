@@ -5,7 +5,7 @@
   "android": {
     "path": "android-app"
   },
-  "backgroundColor": "#0b1220ff",
+  "backgroundColor": "#0b1f46ff",
   "plugins": {
     "SystemBars": {
       "style": "DARK"

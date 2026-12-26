@@ -70,7 +70,8 @@ def directo(**q):
     n = [x for x in [esperar(**q)] + [n for n in ver() if cumple(n, **q)] if x['w'] > 10][-1]
     adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); time.sleep(1.2)
 
-BARRA = ['Inicio', 'Vender', 'Productos', 'Impresión']
+BARRA = ['Inicio', 'Ventas', 'Inventario', 'Solicitudes']
+MODULO = {'Vender': 'Ventas', 'Productos': 'Inventario', 'Impresión': 'Centro de Impresión PRO', 'Finanzas': 'Finanzas y reportes', 'PRICE': 'PALOMINA PRICE', 'PORTAL': 'PORTAL ADMIN'}
 def alfrente():
     """Pantalla que se está usando. mCurrentFocus a veces trae la de otra ventana."""
     m = re.search(r'topResumedActivity=(.*)', adb('shell', 'dumpsys', 'activity', 'activities')); return m.group(1)[:120] if m else ''
@@ -85,12 +86,31 @@ def enpanel(t):
     raise RuntimeError(f'No encontré en el panel: {t}')
 
 def menu(t):
-    if [n for n in ver() if n['txt'].strip() == 'Ir a otra sección' and n['w'] > 10] and not [n for n in ver() if n['txt'].strip() == 'Volver al diseño' and n['w'] > 10]:  # el Centro PRO usa toda la pantalla: el menú se abre desde su encabezado
-        if t == 'Impresión': return
-        directo(exacto='Ir a otra sección'); directo(exacto=t); arriba(); return
-    if t in BARRA: tocar(menu=True, exacto=t)
+    """Barra de abajo o pantalla «Más». El contador del botón va después del nombre: «Ventas, 3»."""
+    t = MODULO.get(t, t); b = lambda n: re.compile(re.escape(n) + r'(, \d+)?$')
+    if [n for n in ver() if n['txt'].strip() == 'Volver al Centro de impresión' and n['w'] > 10]: directo(exacto='Volver al Centro de impresión')  # el editor usa toda la pantalla
+    def pestana(n):
+        for i in range(6):
+            r = [x for x in ver() if b(n).match(x['txt'].strip()) and x['y'] > ALTO * .86 and x['w'] > 10]
+            if r: adb('shell', 'input', 'tap', str(r[-1]['x']), str(r[-1]['y'])); time.sleep(1); return
+            time.sleep(1)
+        raise RuntimeError('No está en la barra: ' + n)
+    if t in BARRA: pestana(t); arriba(); return
+    pestana('Más'); arriba(); fila(t); arriba()
+
+def fila(t):
+    """Toca una fila cuyo texto empieza con t; las filas traen también su explicación."""
+    for i in range(12):
+        r = [n for n in ver() if n['txt'].strip().startswith(t) and n['cls'].endswith('Button') and n['w'] > ANCHO * .3 and ALTO * .1 < n['y'] < ALTO * .85]
+        if r: adb('shell', 'input', 'tap', str(r[0]['x']), str(r[0]['y'])); time.sleep(1.2); return
+        a, c = (.7, .45) if i < 8 else (.4, .75)
+        adb('shell', 'input', 'swipe', str(ANCHO // 2), str(int(ALTO * a)), str(ANCHO // 2), str(int(ALTO * c)), '400'); time.sleep(.6)
+    raise RuntimeError('No encontré la fila: ' + t)
+
+def menu_vieja(t):
+    if t in ('Inicio', 'Vender', 'Productos', 'Impresión'): tocar(menu=True, exacto=t)
     else: tocar(menu=True, exacto='Más'); directo(exacto=t)
-    if t != 'Impresión': arriba()  # en el Centro PRO deslizar mueve la hoja
+    arriba()
 
 def abrir():
     adb('shell', 'cmd', 'statusbar', 'collapse')  # la cortina de notificaciones puede quedar abierta y tapar la app
@@ -122,7 +142,7 @@ def prueba(nombre, f):
         if f in UNA_VEZ_MAS:  # otra app del teléfono virtual pudo interrumpir: se reabre, se entra y se repite una sola vez
             for l in [l for l in subprocess.run(['timeout', '25', 'adb', 'logcat', '-d', '-b', 'all', '-t', '6000'], capture_output=True, text=True, errors='replace').stdout.splitlines() if re.search(r'am_kill|lowmemorykiller|has died|ANR in|FATAL EXCEPTION|START u0|am_crash|Killing|am_proc_died|Fatal signal|wm_on_stop|am_low_memory', l)][-35:]: print('  ', l[:220])
             print('reintento:', nombre, '|', det, flush=True); foto(f'IMGR{len(res) + 1}')
-            try: adb('shell', 'am', 'force-stop', P); abrir(); esperar(id='lu'); entrar(False); esperar(txt='Panel principal'); f(); ok, det = True, '(al segundo intento)'
+            try: adb('shell', 'am', 'force-stop', P); abrir(); esperar(id='lu'); entrar(False); esperar(txt='Centro de operaciones'); f(); ok, det = True, '(al segundo intento)'
             except Exception as e2: det += ' | segundo intento: ' + str(e2)
     res.append((nombre, ok, det)); print('ok   ' if ok else 'FALLA', nombre, det, flush=True)
     img = subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout
@@ -140,19 +160,36 @@ def entrar(primera):
             if i == 3: raise
     escribir('lu', 'Ana'); escribir('lp', 'prueba1234')
     if primera: escribir('lr', 'sol')
-    tocar(id='lbtn'); esperar(txt='Cerrar sesión')
+    tocar(id='lbtn'); dentro()
+
+def dentro(seg=25):
+    fin = time.time() + seg
+    while time.time() < fin:
+        if [n for n in ver() if n['id'] in ('dnav', 'salir', 'ptitulo') or n['txt'].strip() in ('Cerrar sesión', 'Solicitudes')]: return
+        time.sleep(1)
+    raise RuntimeError('No entró')
 
 def producto():
-    menu('Productos'); tocar(txt='+ Agregar producto')
+    menu('Productos'); foto('IMG30'); directo(txt='Agregar producto')
     for i, t in [('pn', 'Libreta'), ('pco', '10'), ('pp', '20'), ('ps', '5')]: escribir(i, t)
     tocar(id='gprod'); time.sleep(1); esperar(txt='Guardado: Libreta'); menu('Vender'); esperar(txt='Quedan 5')
 
+def cobra(n):
+    tocar(txt=n, cls='Button'); directo(txt='Ver ticket'); tocar(id='cobrar'); esperar(txt='Venta guardada'); tocar(exacto='Nueva venta'); arriba()
+
 def venta():
-    tocar(txt='Libreta', cls='Button'); tocar(id='cobrar'); esperar(txt='Venta guardada')
-    arriba(); esperar(txt='Quedan 4')
+    cobra('Libreta'); foto('IMG31'); esperar(txt='Quedan 4')
+
+def modulos():
+    """El APK trae la navegación nueva: las cinco secciones, los diez módulos de «Más» y el botón Atrás."""
+    menu('Inicio'); esperar(txt='Accesos rápidos'); foto('IMG32'); menu('Ventas'); esperar(id='buscar'); menu('Inventario'); esperar(id='bprod'); menu('Solicitudes'); esperar(txt='Encargos'); tocar(exacto='PORTAL', cls='Button'); esperar(txt='todavía no está conectado'); foto('IMG33')
+    for k, (t, x) in enumerate({'Centro de Impresión PRO': 'Crear hoja', 'PORTAL ADMIN': 'Conectar a la nube', 'PALOMINA PRICE': 'Investigar', 'Clientes y fidelización': 'Buscar cliente', 'Compras y proveedores': 'Proveedores', 'Finanzas y reportes': 'Por cobrar', 'Documentos': 'Abrir PDF, Word o Excel', 'Trámites y servicios': 'Constancia de Situación Fiscal', 'Configuración': 'Usuarios'}.items()):
+        menu(t); esperar(txt=x); foto(f'IMG{34 + k}'); print('módulo abierto:', t, flush=True)
+    menu('Inicio'); menu('Ventas'); adb('shell', 'input', 'keyevent', '4'); time.sleep(1.5); esperar(txt='Accesos rápidos')
+    if P not in alfrente(): raise RuntimeError('Atrás sacó de la app')
 
 def persistencia():
-    adb('shell', 'am', 'force-stop', P); abrir(); esperar(id='lu'); entrar(False); esperar(txt='Panel principal'); foto('IMG1'); menu('Vender'); esperar(txt='Quedan 4')
+    adb('shell', 'am', 'force-stop', P); abrir(); esperar(id='lu'); entrar(False); esperar(txt='Centro de operaciones'); foto('IMG1'); menu('Vender'); esperar(txt='Quedan 4')
 
 def panel(**q):
     """Toca algo dentro del panel de opciones del centro de impresión."""
@@ -167,7 +204,7 @@ def boton(id):
     n = esperar(id=id); adb('shell', 'input', 'tap', str(n['x']), str(n['y'])); time.sleep(1)
 
 def centro():
-    if not [n for n in ver() if n['id'] == 'ci-imprimir']: menu('Impresión'); esperar(exacto='IA Diseño'); foto('IMG15'); directo(exacto='Diseños'); enpanel('Copias rápidas'); esperar(exacto='Volver al diseño'); tocar(txt='Ventas y encargos'); esperar(id='ci-imprimir')
+    if not [n for n in ver() if n['id'] == 'ci-imprimir']: menu('Documentos'); fila('Ticket de venta'); esperar(id='ci-imprimir')
 
 def atras_a_app():
     for _ in range(4):
@@ -247,7 +284,7 @@ def marcas():
     cerrar()
 
 def portal():
-    boton('ci-cerrar'); directo(exacto='Volver al diseño'); menu('PORTAL'); esperar(txt='Tu página web, desde el punto de venta', seg=15); esperar(txt='Conectar a la nube'); foto('IMG24'); menu('Inicio')
+    boton('ci-cerrar'); menu('PORTAL'); esperar(txt='Tu página web, desde el punto de venta', seg=15); esperar(txt='Conectar a la nube'); foto('IMG24'); menu('Inicio')
 
 def varias():
     try: marcas()
@@ -273,23 +310,23 @@ def sube_version(version):
         for i, t in [('pn', 'Goma'), ('pco', '2'), ('pp', '7'), ('ps', '9')]: escribir(i, t)
         tocar(id='gprod'); time.sleep(1); tocar(menu=True, txt='Vender'); arriba()
     else:
-        menu('Productos'); tocar(txt='+ Agregar producto')
+        menu_vieja('Productos'); tocar(txt='+ Agregar producto')
         for i, t in [('pn', 'Goma'), ('pco', '2'), ('pp', '7'), ('ps', '9')]: escribir(i, t)
-        tocar(id='gprod'); time.sleep(1); menu('Vender')
+        tocar(id='gprod'); time.sleep(1); menu_vieja('Vender')
     esperar(txt='Quedan 9'); tocar(txt='Goma', cls='Button'); tocar(id='cobrar'); esperar(txt='Venta guardada')
     adb('shell', 'am', 'force-stop', P); s = adb('install', '-r', 'apk/COBRIVO-POS.apk')
     if 'Success' not in s: raise RuntimeError('No se instaló encima: ' + s)
-    abrir(); esperar(id='lu'); entrar(False); esperar(txt='Panel principal'); menu('Vender'); esperar(txt='Goma'); esperar(txt='Quedan 8'); foto('IMG2'); print('de', version, 'a', adb('shell', 'dumpsys', 'package', P).split('versionName=')[1][:12])
+    abrir(); esperar(id='lu'); entrar(False); esperar(txt='Centro de operaciones'); menu('Vender'); esperar(txt='Goma'); esperar(txt='Quedan 8'); foto('IMG2'); print('de', version, 'a', adb('shell', 'dumpsys', 'package', P).split('versionName=')[1][:12])
     adb('shell', 'am', 'force-stop', P); time.sleep(2); adb('shell', 'pm', 'clear', P); time.sleep(3); adb('logcat', '-c'); abrir()
 
 def caja():
-    menu('Finanzas'); directo(exacto='Caja'); escribir('cf', '100'); tocar(id='abrecaja'); esperar(txt='Caja abierta'); foto('IMG6'); menu('Vender'); tocar(txt='Libreta', cls='Button'); tocar(id='cobrar'); esperar(txt='Venta guardada'); menu('Finanzas'); esperar(txt='$120.00')
+    menu('Finanzas'); directo(exacto='Caja'); escribir('cf', '100'); tocar(id='abrecaja'); esperar(txt='Caja abierta'); foto('IMG6'); menu('Vender'); cobra('Libreta'); menu('Finanzas'); directo(exacto='Caja'); esperar(txt='$120.00')
 
 def escaner():
     menu('Vender'); directo(id='escanear'); time.sleep(3)
     b = [n for n in ver() if 'foreground_only' in n['id'] or 'permission_allow' in n['id']]
     if not b: raise RuntimeError('Android no pidió permiso de cámara')
-    adb('shell', 'input', 'tap', str(b[0]['x']), str(b[0]['y'])); esperar(txt='Acerca el código', seg=30); time.sleep(2); foto('IMG7'); directo(id='dno'); esperar(id='cobrar')
+    adb('shell', 'input', 'tap', str(b[0]['x']), str(b[0]['y'])); esperar(txt='Acerca el código', seg=30); time.sleep(2); foto('IMG7'); directo(id='dno'); esperar(id='escanear')
 
 def precios():
     menu('PRICE'); directo(id='pivoz'); time.sleep(4); f = alfrente()
@@ -308,14 +345,14 @@ def precios():
     adb('shell', 'am', 'force-stop', 'com.android.chrome'); abrir(); menu('Productos'); menu('PRICE'); arriba(); escribir('piq', 's'); esperar(txt='Ver ficha'); tocar(exacto='Ver ficha'); directo(exacto='Calcular precio'); esperar(txt='Lo que te cuesta'); esperar(txt='Recomendado'); esperar(txt='$15.50')
 
 def archivos():
-    centro(); boton('ci-cerrar'); directo(exacto='Volver al diseño'); menu('Configuración'); directo(exacto='Datos y respaldo'); tocar(id='rest'); paquete_visible('documentsui'); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()
+    centro(); boton('ci-cerrar'); menu('Configuración'); directo(exacto='Datos y respaldo'); tocar(id='rest'); paquete_visible('documentsui'); adb('shell', 'input', 'keyevent', '4'); time.sleep(2); abrir()
 
 def cola():
     return {os.path.join(r, x) for r, _, fs in os.walk(os.environ['COLA']) for x in fs}
 
 def pro():
     """Editor PRO en el teléfono: diseñar, imprimir por Android, mandar al ticket y cobrar."""
-    abrir(); menu('Impresión'); esperar(txt='Carta · 1 de 1')
+    abrir(); menu('Impresión'); esperar(txt='21.6 cm'); foto('IMG15'); tocar(exacto='Crear hoja'); esperar(txt='Carta · 1 de 1')
     directo(exacto='Insertar'); directo(exacto='Formas'); directo(exacto='Círculo'); esperar(txt='Carta · 1 de 1'); foto('IMG16'); directo(exacto='Deshacer')  # la hoja no cambia
     directo(exacto='Stickers'); directo(exacto='Crear sticker'); esperar(exacto='Editor de stickers'); esperar(exacto='Corazón'); foto('IMG10'); directo(exacto='Corazón'); directo(exacto='Cerrar panel'); directo(exacto='Insertar'); directo(exacto='Formas'); directo(exacto='Rectángulo')
     directo(exacto='Agregar a hoja'); esperar(txt='como máximo'); directo(exacto='10'); esperar(exacto='Agregar 10'); foto('IMG17'); directo(exacto='Agregar 10'); esperar(txt='10 stickers agregados de 5 × 5 cm'); esperar(txt='Carta · 1 de 1'); foto('IMG18'); time.sleep(4)
@@ -330,14 +367,14 @@ def pro():
         if [n for n in ver() if 'Agregado al ticket: $5.00' in n['txt']]: break
     else: raise RuntimeError('No se agregó al ticket')
     foto('IMG12'); directo(txt='Ir a cobrar'); esperar(txt='a color tamaño Carta'); tocar(id='cobrar'); esperar(txt='Venta guardada'); menu('Impresión')
-    for t in ('Plantillas', 'PDF, Word y Excel', 'Hoja de fotos', 'Historial', 'Tarifas'):  # cada módulo abre encima y regresa al diseño
-        directo(exacto='Diseños'); esperar(exacto='Copias rápidas'); directo(exacto=t); esperar(exacto='Volver al diseño'); time.sleep(1.5); directo(exacto='Volver al diseño'); esperar(exacto='IA Diseño')
+    for t in ('Plantillas', 'PDF, Word y Excel', 'Varias fotos por hoja', 'Trabajos de impresión', 'Tarifas'):  # cada módulo abre desde la portada y regresa a ella
+        arriba(); tocar(txt=t, cls='Button'); esperar(exacto='Volver al diseño'); time.sleep(1.5); directo(exacto='Volver al diseño'); esperar(txt='Crear hoja')
     foto('IMG14')
 
 def fotografias():
     """Elige una foto real con el selector de Android y prueba cantidad, llenar y filas."""
     from PIL import Image; im = Image.new('RGB', (900, 700)); im.putdata([(x * 255 // 900, y * 255 // 700, 160) for y in range(700) for x in range(900)]); im.save('/tmp/cobrivofoto.jpg'); adb('push', '/tmp/cobrivofoto.jpg', '/sdcard/Download/cobrivofoto.jpg'); adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file:///sdcard/Download/cobrivofoto.jpg'); time.sleep(3)
-    abrir(); menu('Impresión'); directo(exacto='Diseños'); directo(exacto='Hoja de fotos')
+    abrir(); menu('Impresión'); tocar(txt='Varias fotos por hoja', cls='Button')
     for vez, boton_ in enumerate(('Agregar fotos', 'Agregar otra', 'Agregar otra')):  # la primera versión fallaba solo a veces
         directo(txt=boton_); time.sleep(4); L = ver(); r = [n for n in L if ('cobrivofoto' in n['txt'] or 'Photo taken' in n['txt'] or n['txt'].endswith('.jpg')) and n['w'] > 10]
         if not r: raise RuntimeError('El selector no mostró la foto: ' + str([n['txt'] for n in L if n['txt'].strip()][:25]))
@@ -387,8 +424,8 @@ def asentar(seg=240):
 if __name__ == '__main__' and 'unittest' not in sys.argv:
     asentar()
     adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0'); adb('shell', 'am', 'force-stop', P); time.sleep(2); adb('shell', 'pm', 'clear', P); time.sleep(3); adb('logcat', '-c'); abrir()
-    for n, f in [(f'Actualizar desde la versión {v} conserva los datos', lambda v=v: actualizar(v)) for v in ('1.1.12', '1.7.51') if os.path.exists(f'anteriores/{v}.apk')] + [('Crear administrador y entrar', lambda: entrar(True)), ('Alta de producto e inventario', producto), ('Venta descuenta inventario', venta),
-                 ('Los datos siguen tras cerrar la app', persistencia), ('Abrir caja, vender y cuadrar el efectivo', caja), ('Permiso y cámara del escáner', escaner), ('Investigador de precios y calculadora', precios), ('Impresión con la ventana de Android', imprimir), ('Archivo entregado a WhatsApp (receptor de prueba)', whatsapp), ('Impresión directa IPP por red', ipp), ('Impresión directa ESC/POS por red', termica), ('Varias marcas: IPP 1.1, conexión protegida y búsqueda', varias), ('Módulo PORTAL explica cómo conectarse', portal), ('Abre el selector de archivos', archivos), ('Editor PRO: diseñar, imprimir y cobrar', pro), ('Fotografías: elegir, llenar y cantidad por hoja', fotografias), ('La barra de estado se lee', barra), ('Sin errores críticos en Logcat', registro)]: prueba(n, f)
+    for n, f in [(f'Actualizar desde la versión {v} conserva los datos', lambda v=v: actualizar(v)) for v in ('1.1.12', '1.7.51', '1.7.55') if os.path.exists(f'anteriores/{v}.apk')] + [('Crear administrador y entrar', lambda: entrar(True)), ('Alta de producto e inventario', producto), ('Venta descuenta inventario', venta),
+                 ('Navegación nueva: módulos y botón Atrás', modulos), ('Los datos siguen tras cerrar la app', persistencia), ('Abrir caja, vender y cuadrar el efectivo', caja), ('Permiso y cámara del escáner', escaner), ('Investigador de precios y calculadora', precios), ('Impresión con la ventana de Android', imprimir), ('Archivo entregado a WhatsApp (receptor de prueba)', whatsapp), ('Impresión directa IPP por red', ipp), ('Impresión directa ESC/POS por red', termica), ('Varias marcas: IPP 1.1, conexión protegida y búsqueda', varias), ('Módulo PORTAL explica cómo conectarse', portal), ('Abre el selector de archivos', archivos), ('Editor PRO: diseñar, imprimir y cobrar', pro), ('Fotografías: elegir, llenar y cantidad por hoja', fotografias), ('La barra de estado se lee', barra), ('Sin errores críticos en Logcat', registro)]: prueba(n, f)
     bien = all(o for _, o, _ in res)
     open('prueba/resultado.md', 'w').write('Pruebas en Android 14 virtual:\n\n' + '\n'.join(f"- {'✅' if o else '❌'} {n}{': ' + d if d else ''}" for n, o, d in res) + '\n- ⚪ No se prueban aquí: papel real, Bluetooth, USB, WhatsApp real y Supabase.\n')
     open('prueba/funciones.txt', 'w').write('si' if bien else 'no')

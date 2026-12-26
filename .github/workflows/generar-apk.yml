@@ -93,6 +93,7 @@ jobs:
           mkdir -p anteriores; B="https://github.com/$GITHUB_REPOSITORY/releases/download"
           curl -fsSL --retry 5 -o anteriores/1.1.12.apk "$B/android-v1.1.12/PALOMINA-POS.apk"
           curl -fsSL --retry 5 -o anteriores/1.7.51.apk "$B/android-v1.7.51/COBRIVO-POS.apk"
+          curl -fsSL --retry 5 -o anteriores/1.7.55.apk "$B/android-v1.7.55/COBRIVO-POS.apk"
           if [ -z "$LLAVE" ]; then for a in anteriores/*.apk; do "$T/apksigner" sign --ks "$K" --ks-type PKCS12 --ks-pass env:CLAVE "$a"; done; fi
           rm -f "$K" salida/*.idsig anteriores/*.idsig
           "$T/apksigner" verify --verbose --print-certs salida/COBRIVO-POS.apk | tee "$RUNNER_TEMP/firma.txt"
@@ -109,7 +110,7 @@ jobs:
   probar:
     needs: [preparar, compilar]
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ needs.preparar.outputs.sha }}" }
@@ -167,7 +168,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: prueba-android, path: prueba }
       - name: Exigir que la actualización haya conservado los datos
-        run: '[ "$(grep -c "✅ Actualizar desde la versión" prueba/resultado.md)" = 2 ] || { echo "::error::No se comprobó que la actualización conserve los datos. No se publica."; exit 1; }'
+        run: '[ "$(grep -c "✅ Actualizar desde la versión" prueba/resultado.md)" = 3 ] || { echo "::error::No se comprobó que la actualización conserve los datos. No se publica."; exit 1; }'
       - name: Publicar Release
         env:
           GH_TOKEN: ${{ github.token }}
