@@ -372,7 +372,20 @@ def registro():
     if propios: raise RuntimeError(' | '.join(propios)[:500])
 
 UNA_VEZ_MAS = (precios, imprimir, whatsapp, ipp, termica, archivos, pro)  # fotografias no se repite: ahí se escondió una falla real
+def asentar(seg=240):
+    """Recién encendido, el Android virtual va tan cargado que su pantalla de inicio deja de responder y sus avisos tapan la app. Se espera a que se calme.
+    Sin avisos, Android cierra lo que no responde: si fuera nuestra app, la prueba falla igual."""
+    adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1'); adb('shell', 'am', 'force-stop', 'com.google.android.apps.nexuslauncher')
+    ini = time.time(); carga = 99
+    while time.time() - ini < seg:
+        try: carga = float(adb('shell', 'cat', '/proc/loadavg').split()[0])
+        except (IndexError, ValueError, subprocess.TimeoutExpired): pass
+        if carga < 4: break
+        time.sleep(10)
+    print(f'Android en calma tras {time.time() - ini:.0f} s, carga {carga}', flush=True)
+
 if __name__ == '__main__' and 'unittest' not in sys.argv:
+    asentar()
     adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0'); adb('shell', 'am', 'force-stop', P); time.sleep(2); adb('shell', 'pm', 'clear', P); time.sleep(3); adb('logcat', '-c'); abrir()
     for n, f in [(f'Actualizar desde la versión {v} conserva los datos', lambda v=v: actualizar(v)) for v in ('1.1.12', '1.7.51') if os.path.exists(f'anteriores/{v}.apk')] + [('Crear administrador y entrar', lambda: entrar(True)), ('Alta de producto e inventario', producto), ('Venta descuenta inventario', venta),
                  ('Los datos siguen tras cerrar la app', persistencia), ('Abrir caja, vender y cuadrar el efectivo', caja), ('Permiso y cámara del escáner', escaner), ('Investigador de precios y calculadora', precios), ('Impresión con la ventana de Android', imprimir), ('Archivo entregado a WhatsApp (receptor de prueba)', whatsapp), ('Impresión directa IPP por red', ipp), ('Impresión directa ESC/POS por red', termica), ('Varias marcas: IPP 1.1, conexión protegida y búsqueda', varias), ('Módulo PORTAL explica cómo conectarse', portal), ('Abre el selector de archivos', archivos), ('Editor PRO: diseñar, imprimir y cobrar', pro), ('Fotografías: elegir, llenar y cantidad por hoja', fotografias), ('La barra de estado se lee', barra), ('Sin errores críticos en Logcat', registro)]: prueba(n, f)
