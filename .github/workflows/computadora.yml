@@ -18,7 +18,7 @@ jobs:
       matrix:
         include:
           - { so: windows-latest, orden: windows, archivo: "punto-venta/salida/*.exe" }
-          - { so: macos-latest, orden: mac, archivo: "punto-venta/salida/*.dmg" }
+          - { so: macos-26-intel, orden: mac, archivo: "punto-venta/salida/*.dmg" }
     runs-on: ${{ matrix.so }}
     timeout-minutes: 40
     defaults:
@@ -54,7 +54,7 @@ jobs:
         with: { name: "COBRIVO-POS-${{ matrix.orden }}", path: "${{ matrix.archivo }}", if-no-files-found: error }
   publicar:
     needs: computadora
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.computadora.result != 'skipped' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
