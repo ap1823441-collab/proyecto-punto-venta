@@ -101,7 +101,7 @@ def menu(t):
 def fila(t):
     """Toca una fila cuyo texto empieza con t; las filas traen también su explicación."""
     for i in range(12):
-        r = [n for n in ver() if n['txt'].strip().startswith(t) and n['cls'].endswith('Button') and n['w'] > ANCHO * .3 and ALTO * .1 < n['y'] < ALTO * .85]
+        r = [n for n in ver() if n['txt'].strip().startswith(t) and n['cls'].endswith('Button') and n['w'] > ANCHO * .3 and ALTO * .1 < n['y'] < ALTO * .89]  # la última fila queda justo arriba de la barra
         if r: adb('shell', 'input', 'tap', str(r[0]['x']), str(r[0]['y'])); time.sleep(1.2); return
         a, c = (.7, .45) if i < 8 else (.4, .75)
         adb('shell', 'input', 'swipe', str(ANCHO // 2), str(int(ALTO * a)), str(ANCHO // 2), str(int(ALTO * c)), '400'); time.sleep(.6)
@@ -183,8 +183,12 @@ def venta():
 def modulos():
     """El APK trae la navegación nueva: las cinco secciones, los diez módulos de «Más» y el botón Atrás."""
     menu('Inicio'); esperar(txt='Accesos rápidos'); foto('IMG32'); menu('Ventas'); esperar(id='buscar'); menu('Inventario'); esperar(id='bprod'); menu('Solicitudes'); esperar(txt='Encargos'); tocar(exacto='PORTAL', cls='Button'); esperar(txt='todavía no está conectado'); foto('IMG33')
-    for k, (t, x) in enumerate({'Centro de Impresión PRO': 'Crear hoja', 'PORTAL ADMIN': 'Conectar a la nube', 'PALOMINA PRICE': 'Investigar', 'Clientes y fidelización': 'Buscar cliente', 'Compras y proveedores': 'Proveedores', 'Finanzas y reportes': 'Por cobrar', 'Documentos': 'Abrir PDF, Word o Excel', 'Trámites y servicios': 'Constancia de Situación Fiscal', 'Configuración': 'Usuarios'}.items()):
-        menu(t); esperar(txt=x); foto(f'IMG{34 + k}'); print('módulo abierto:', t, flush=True)
+    faltan = []
+    for k, (t, x) in enumerate({'Centro de Impresión PRO': 'Crear hoja', 'PORTAL ADMIN': 'Conectar a la nube', 'PALOMINA PRICE': 'Investigar', 'Clientes y fidelización': '+ Cliente', 'Compras y proveedores': 'Proveedores', 'Finanzas y reportes': 'Por cobrar', 'Documentos': 'Abrir PDF, Word o Excel', 'Trámites y servicios': 'Constancia de Situación Fiscal', 'Configuración': 'Usuarios'}.items()):
+        try: menu(t); esperar(txt=x); print('módulo abierto:', t, flush=True)
+        except RuntimeError as e: faltan.append(f'{t}: {e}')
+        foto(f'IMG{34 + k}')
+    if faltan: raise RuntimeError(' | '.join(faltan))
     menu('Inicio'); menu('Ventas'); adb('shell', 'input', 'keyevent', '4'); time.sleep(1.5); esperar(txt='Accesos rápidos')
     if P not in alfrente(): raise RuntimeError('Atrás sacó de la app')
 
@@ -368,7 +372,7 @@ def pro():
     else: raise RuntimeError('No se agregó al ticket')
     foto('IMG12'); directo(txt='Ir a cobrar'); esperar(txt='a color tamaño Carta'); tocar(id='cobrar'); esperar(txt='Venta guardada'); menu('Impresión')
     for t in ('Plantillas', 'PDF, Word y Excel', 'Varias fotos por hoja', 'Trabajos de impresión', 'Tarifas'):  # cada módulo abre desde la portada y regresa a ella
-        arriba(); tocar(txt=t, cls='Button'); esperar(exacto='Volver al diseño'); time.sleep(1.5); directo(exacto='Volver al diseño'); esperar(txt='Crear hoja')
+        arriba(); fila(t); esperar(exacto='Volver al diseño'); time.sleep(1.5); directo(exacto='Volver al diseño'); esperar(txt='Crear hoja')
     foto('IMG14')
 
 def fotografias():
