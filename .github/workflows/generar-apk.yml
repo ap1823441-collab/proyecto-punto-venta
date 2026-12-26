@@ -68,19 +68,20 @@ jobs:
       - name: Firmar y verificar
         id: firma
         env:
-          LLAVE: ${{ secrets.LLAVE_ANDROID }}
-          CLAVE: ${{ secrets.CLAVE_ANDROID }}
+          # La llave real solo se entrega a main. En cualquier otra rama se firma con una llave temporal que se borra.
+          LLAVE: ${{ github.ref == 'refs/heads/main' && secrets.LLAVE_ANDROID || '' }}
+          CLAVE: ${{ github.ref == 'refs/heads/main' && secrets.CLAVE_ANDROID || '' }}
         run: |
           set -euo pipefail
           K="$RUNNER_TEMP/llave.p12"
           if [ -n "$LLAVE" ]; then
-            if [ -z "$CLAVE" ]; then echo "::error::Falta el secreto CLAVE_ANDROID."; exit 1; fi
+            if [ -z "$CLAVE" ]; then echo "::error::Falta el secreto CLAVE_ANDROID (Settings > Secrets and variables > Actions). No se publica nada."; exit 1; fi
             printf %s "$LLAVE" | base64 -di > "$K"
             keytool -list -keystore "$K" -storetype PKCS12 -storepass "$CLAVE" > /dev/null || { echo "::error::LLAVE_ANDROID está incompleta o no es la correcta. Cópiala de nuevo completa."; exit 1; }
             echo "firmado=si" >> "$GITHUB_OUTPUT"
           else
             CLAVE="$(openssl rand -hex 24)"
-            echo "::warning::Falta el secreto LLAVE_ANDROID. Se usa una llave temporal solo para probar; no se publica Release."
+            echo "::notice::Compilación de prueba con una llave temporal; no se publica Release."
             keytool -genkeypair -keystore "$K" -storetype PKCS12 -storepass "$CLAVE" -alias prueba -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Prueba"
             echo "firmado=no" >> "$GITHUB_OUTPUT"
           fi
@@ -119,6 +120,8 @@ jobs:
       - name: Armar el receptor que ocupa el lugar de WhatsApp en la prueba
         run: bash punto-venta/pruebas/receptor/armar.sh
       - name: Descargar la versión anterior para probar la actualización
+        # Android solo actualiza si la firma es la misma, así que con la llave temporal no se puede probar.
+        if: needs.compilar.outputs.firmado == 'si'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: gh release download android-v1.1.12 --repo "$GITHUB_REPOSITORY" --pattern PALOMINA-POS.apk --output anterior.apk
       - name: Instalar y abrir en un Android virtual
@@ -144,9 +147,10 @@ jobs:
         if: always()
         with: { name: prueba-android, path: prueba/, if-no-files-found: ignore }
 
+  # Solo main publica. Una rama de trabajo compila y se prueba, pero nunca llega a este paso.
   publicar:
     needs: [preparar, compilar, probar]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.compilar.outputs.firmado == 'si'
+    if: github.ref == 'refs/heads/main' && needs.compilar.outputs.firmado == 'si'
     runs-on: ubuntu-latest
     permissions:
       contents: write
