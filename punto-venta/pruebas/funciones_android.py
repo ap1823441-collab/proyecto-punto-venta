@@ -118,7 +118,7 @@ def abrir():
     t = time.time()
     while time.time() - t < 45:  # la primera pantalla de la app tiene que aparecer sola
         time.sleep(2)
-        if [n for n in ver() if n['pkg'] == P and ('PALOMINA' in n['txt'] or 'PALOMINA' in n['txt'] or n['id'] in ('lu', 'ci-imprimir', 'nom'))]:
+        if [n for n in ver() if n['pkg'] == P and ('PALOMINA' in n['txt'] or 'COBRIVO' in n['txt'] or n['id'] in ('lu', 'ci-imprimir', 'nom'))]:
             if time.time() - t > 15: print(f'arranque lento: {time.time() - t:.0f} s')
             return
     subprocess.run(['bash', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'diagnostico.sh')])
